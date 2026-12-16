@@ -14,14 +14,12 @@ class Catalog:
     card: str
     title: str
     price: str
-    build_only: bool = False
 
 
 CATALOGS = {
-    "amdhouse": Catalog(
-        "https://amdhouse.pk/product-category/processors/",
-        ".product.type-product", "a.woocommerce-LoopProduct-link",
-        ".price .amount:not(del *)", build_only=True,
+    "czone": Catalog(
+        "https://www.czone.com.pk/processors-pakistan-ppt.85.aspx",
+        ".listing-grid .product-card-2", "a.product-title", ".product-price",
     ),
     "techmatched": Catalog(
         "https://techmatched.pk/product-category/processors/",
@@ -123,7 +121,7 @@ def parse_card(card, spec, stock):
         "raw_product_name": name,
         "product_url": url,
         "price_pkr": pkr,
-        "build_only": spec.build_only,
+        "build_only": bool(re.search(r"\b(?:builds? only|with (?:full |complete )?(?:pc )?build only)\b", name, re.I)),
         "availability": availability(card, url, stock),
         "condition": "used" if re.search(r"\b(used|pre[- ]owned)\b", name, re.I) else "unknown",
     }
@@ -134,6 +132,8 @@ def parse_page(store, html):
     page = BeautifulSoup(html, "html.parser")
     cards = page.select(spec.card)
     if not cards:
+        if store == "czone" and "No Results Found" in page.stripped_strings:
+            return [], None, []
         raise ValueError("no CPU cards found, check page layout or access")
     stock = daddu_stock(page) if store == "dadducharger" else {}
     rows, warnings = [], []
@@ -142,7 +142,11 @@ def parse_page(store, html):
             rows.append(parse_card(card, spec, stock))
         except ValueError as exc:
             warnings.append(f"card {index}: {exc}")
-    if page.select_one(".load-more-btn"):
-        warnings.append("Load More requires interaction, only visible cards collected")
+    if store == "junaidtech" and page.select_one(".load-more-btn"):
+        total = next((int(m[1]) for text in page.stripped_strings
+                      if (m := re.fullmatch(r"(\d+) Products", text))), None)
+        if total:
+            return rows, total, warnings
+        warnings.append("Load More count missing, only visible cards collected")
     link = page.select_one('a[rel~="next"][href], a.next[href]')
     return rows, link.get("href") if link else None, warnings

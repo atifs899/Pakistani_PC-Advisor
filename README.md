@@ -12,12 +12,14 @@ After setup, try one page per store or follow catalog pagination.
 
 ```powershell
 .\.venv\Scripts\python.exe -m scrapers.cpu parastech dadducharger
-.\.venv\Scripts\python.exe -m scrapers.cpu all --pages 10
+.\.venv\Scripts\python.exe -m scrapers.cpu all --pages 20
+.\.venv\Scripts\python.exe -m preprocessing.audit_cpu
 ```
 
-Each run saves dated CSV files in `data/raw`. AMD House goes into
-`data/raw/build_only`. Check warnings for missing cards or incomplete catalogs.
-Prices are unverified offers. Model matching and training are still pending.
+Each run saves dated CSV files in `data/raw`. Check collection warnings before auditing.
+The audit reads the latest file per active store. A failed store refresh may leave
+an older file in use. Verify the snapshot column. The audit writes `cpu_audit.csv`
+and `cpu_models.csv` in `data/processed`. AMD House is excluded.
 
 ## Setup on Windows
 

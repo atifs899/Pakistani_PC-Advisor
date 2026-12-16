@@ -4,11 +4,13 @@ import argparse
 import csv
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 import time
 from urllib.parse import urljoin
 from urllib.robotparser import RobotFileParser
 
 import requests
+from bs4 import BeautifulSoup
 
 from scrapers.stores.cpu import CATALOGS, parse_page
 
@@ -32,16 +34,39 @@ def crawl(store, limit, session):
     delay = max(2, rules.crawl_delay(AGENT) or 0)
     url = base
     rows, warnings = {}, []
+    categories = []
     for number in range(1, limit + 1):
         if not rules.can_fetch(AGENT, url):
             raise ValueError(f"robots.txt excludes {url}")
         time.sleep(delay)
         html = fetch(session, url)
+        if store == "czone" and number == 1:
+            categories = list(dict.fromkeys(
+                urljoin(base, a["href"]) for a in BeautifulSoup(html, "html.parser").select("a[href]")
+                if re.fullmatch(r"/processors-[a-z0-9-]+-pt\.\d+\.aspx", a["href"])
+            ))
+            if not categories:
+                warnings.append("no CPU subcategories found")
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         items, href, issues = parse_page(store, html)
+        previous_count = len(rows)
         warnings.extend(f"page {number}: {issue}" for issue in issues)
         for item in items:
             rows.setdefault(item["product_url"], dict(store=store, **item, source_page=url, observed_utc=stamp))
+        if store == "junaidtech" and isinstance(href, int):
+            if len(rows) >= href:
+                break
+            if issues or len(rows) - previous_count != len(items) or not items or number == limit:
+                warnings.append(f"partial catalog, {len(rows)} of {href}")
+                break
+            url = f"{base}?page={len(rows)+1}"
+            continue
+        if categories:
+            if number == limit:
+                warnings.append("page limit reached, more categories available")
+                break
+            url = categories.pop(0)
+            continue
         if not href:
             break
         if number == limit:
@@ -74,9 +99,7 @@ def main():
             if not rows:
                 raise ValueError("no valid prices")
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-            directory = output / "build_only" if CATALOGS[store].build_only else output
-            directory.mkdir(exist_ok=True)
-            path = directory / f"{store}_cpu_{stamp}.csv"
+            path = output / f"{store}_cpu_{stamp}.csv"
             with path.open("x", newline="", encoding="utf-8-sig") as file:
                 writer = csv.DictWriter(file, fieldnames=list(rows[0]))
                 writer.writeheader()

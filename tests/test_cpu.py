@@ -71,15 +71,10 @@ def test_invalid_price_never_uses_old_price():
 
 
 def test_build_only_offer_is_flagged():
-    html = """
-    <div class="product type-product instock">
-    <a class="woocommerce-LoopProduct-link" href="/product/5600">Ryzen 5 5600</a>
-    <span class="price"><del><span class="amount">₨37,000</span></del>
-    <ins><span class="amount">₨36,000</span></ins></span></div>
-    """
-    rows, _, warnings = parse_page("amdhouse", html)
+    assert "amdhouse" not in CATALOGS
+    rows, _, warnings = parse_page("parastech", PARAS.replace("Ryzen", "Build only Ryzen"))
     assert not warnings
-    assert rows[0]["price_pkr"] == 36000 and rows[0]["build_only"]
+    assert rows[0]["build_only"]
 
 
 def test_no_cards():
@@ -113,3 +108,27 @@ def test_external_next_link(monkeypatch):
     mock_pages(monkeypatch, "User-agent: *\nAllow: /", DAD + '<a rel="next" href="https://example.org/">Next</a>')
     with pytest.raises(ValueError, match="unexpected next"):
         cpu.crawl("dadducharger", 2, None)
+
+
+GRID = """
+<div class="listing-grid"><div class="product-card-2">
+<a class="product-title" href="/product/5600">Ryzen 5 5600</a>
+<div class="product-price">Rs. 32,000</div></div></div>
+"""
+
+
+def test_czone_categories(monkeypatch):
+    links = '<a href="/processors-intel-pt.86.aspx">Intel</a>'
+    mock_pages(monkeypatch, "User-agent: *\nAllow: /", GRID + links, GRID.replace("5600", "5700"))
+    rows, warnings = cpu.crawl("czone", 3, None)
+    assert len(rows) == 2 and not warnings
+    assert parse_page("czone", "<p>No Results Found</p>") == ([], None, [])
+
+
+def test_junaid_offset(monkeypatch):
+    more = '<span>3 Products</span><button class="load-more-btn"></button>'
+    fetch = mock_pages(monkeypatch, "User-agent: *\nAllow: /",
+                       GRID + GRID.replace("5600", "5700") + more, GRID.replace("5600", "5800"))
+    rows, warnings = cpu.crawl("junaidtech", 3, None)
+    assert len(rows) == 3 and not warnings
+    assert fetch.call_args.args[1].endswith("?page=3")
