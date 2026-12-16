@@ -36,6 +36,13 @@ saved rankings. Ties prefer confirmed stock, then store name and URL.
 Follow the [benchmark integration guide](docs/cpu-training.md) to generate
 model coverage and the regression dataset after the CPU audit.
 
+## Exploratory analysis
+
+Run `python -m ml.report` in the virtual environment after generating the
+training files. Open `data/processed/cpu_eda.html` locally to explore price
+distributions, correlations, vendor comparisons and held-out errors.
+See [Phase 5 findings](docs/cpu-eda.md) for the December snapshot.
+
 ## Setup on Windows
 
 Tested with Python 3.14.10. In PowerShell, run these commands from the
