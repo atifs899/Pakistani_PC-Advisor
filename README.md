@@ -5,11 +5,19 @@ in-stock offers for an exact model, estimate its market price in PKR from
 benchmarks and specifications, and suggest similar CPUs. GPU, RAM and SSD
 support will follow once the CPU pipeline works end to end.
 
-## Phase 0
+## CPU collection
 
-The development environment and offline smoke tests are ready. The next step
-is to check store access, identify a benchmark dataset and verify that we can
-match CPU models across sources before writing scrapers.
+See the [retailer report](docs/cpu-sources.md) for coverage, selectors and limitations.
+After setup, try one page per store or follow catalog pagination.
+
+```powershell
+.\.venv\Scripts\python.exe -m scrapers.cpu parastech dadducharger
+.\.venv\Scripts\python.exe -m scrapers.cpu all --pages 10
+```
+
+Each run saves dated CSV files in `data/raw`. AMD House goes into
+`data/raw/build_only`. Check warnings for missing cards or incomplete catalogs.
+Prices are unverified offers. Model matching and training are still pending.
 
 ## Setup on Windows
 
