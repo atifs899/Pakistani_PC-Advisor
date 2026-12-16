@@ -1,6 +1,7 @@
 import pytest
 
 from preprocessing.audit_cpu import audit, latest, model
+from recommendation.cpu import top_three
 from scrapers.stores.cpu import CATALOGS
 
 
@@ -45,3 +46,33 @@ def test_ignore_old_snapshots_and_retired_store(tmp_path, monkeypatch):
     for store, date in [("czone", 1), ("czone", 2), ("amdhouse", 3)]:
         (tmp_path / f"{store}_cpu_{date}.csv").write_text(f"store\n{store}\n")
     assert list(latest(tmp_path)) == [{"store": "czone", "snapshot": "czone_cpu_2.csv"}]
+
+
+def test_rank_and_replace_unavailable_offer():
+    raw = [
+        listing("czone", 18000, availability="out_of_stock"),
+        listing("buyerspk", 20000, condition="used"),
+        listing("pakbyte", 21000, availability="unknown"),
+        listing("techmatched", 22000, raw_product_name="Ryzen 5 5600 Box"),
+        listing("parastech", 23000),
+        listing("junaidtech", 17000, build_only="True"),
+    ]
+    rows, _ = audit(raw)
+    ranked = list(top_three(rows))
+    assert [r["store"] for r in ranked] == ["buyerspk", "pakbyte", "techmatched"]
+    assert ranked[0]["condition"] == "used"
+    assert ranked[2]["packaging"] == "box"
+    replacement = list(top_three(rows, [ranked[0]["product_url"]]))
+    assert [r["price_pkr"] for r in replacement] == ["21000", "22000", "23000"]
+    rows[1]["availability"] = "out_of_stock"
+    assert list(top_three(rows)) == replacement
+
+
+def test_title_is_authoritative_and_url_is_preserved():
+    offer = listing(raw_product_name="Ryzen 5 5600X")
+    rows, _ = audit([offer, listing("pakbyte")])
+    ranked = list(top_three(rows))
+    assert [r["rank"] for r in ranked] == [1, 1]
+    assert ranked[1]["model"] == "AMD Ryzen 5 5600X"
+    assert ranked[1]["url_model_mismatch"]
+    assert ranked[1]["product_url"] == offer["product_url"]

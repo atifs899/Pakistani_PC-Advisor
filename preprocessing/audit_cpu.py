@@ -59,7 +59,9 @@ def inspect(row):
     packaging = "tray" if tray else "box" if box else "unknown"
     if tray and box:
         flags.append("check_packaging")
-    return dict(row, model=cpu, url_model=linked, packaging=packaging, flags=flags)
+    return dict(row, model=cpu, url_model=linked, packaging=packaging, flags=flags,
+                url_model_mismatch=bool(cpu and linked and cpu != linked),
+                condition="used" if "used" in flags else row["condition"])
 
 
 def audit(raw):
@@ -76,7 +78,7 @@ def audit(raw):
             groups[row["model"]].append(row)
     summary = []
     for cpu, listings in sorted(groups.items()):
-        offers = [r for r in listings if not set(r["flags"]) - {"verify_stock"}]
+        offers = [r for r in listings if not excluded(r)]
         by_store = defaultdict(list)
         for r in offers:
             by_store[r["store"]].append(int(r["price_pkr"]))
@@ -91,16 +93,23 @@ def audit(raw):
         summary.append(dict(model=cpu, listings=len(listings), stores=len(prices),
                             min_pkr=min((int(r["price_pkr"]) for r in offers), default=""),
                             max_pkr=max((int(r["price_pkr"]) for r in offers), default=""),
-                            in_stock_stores=len({r["store"] for r in offers if not r["flags"]})))
+                            in_stock_stores=len({r["store"] for r in offers if r["availability"] == "in_stock"})))
     for r in rows:
-        if set(r["flags"]) & {"build_only", "used", "system_or_bundle", "workstation", "out_of_stock"}:
+        if excluded(r):
             r["status"] = "exclude"
-        elif r["flags"]:
+        elif set(r["flags"]) - {"used"}:
             r["status"] = "review"
         else:
             r["status"] = "candidate"
         r["flags"] = "|".join(r["flags"])
     return rows, summary
+
+
+def excluded(row):
+    return bool(set(row["flags"]) & {
+        "build_only", "system_or_bundle", "workstation", "out_of_stock",
+        "invalid_url", "invalid_price", "unmatched", "duplicate_url",
+    })
 
 
 def latest(folder):
@@ -116,12 +125,16 @@ def latest(folder):
 
 
 def main():
+    from recommendation.cpu import top_three
+
     rows, summary = audit(latest(DATA / "raw"))
     folder = DATA / "processed"
     folder.mkdir(exist_ok=True)
-    for name, records in (("cpu_audit", rows), ("cpu_models", summary)):
+    for name, records in (("cpu_audit", rows), ("cpu_models", summary),
+                          ("cpu_top_three", list(top_three(rows)))):
         with (folder / f"{name}.csv").open("w", encoding="utf-8-sig", newline="") as file:
-            writer = csv.DictWriter(file, fieldnames=list(records[0]))
+            fields = list(records[0]) if records else ["rank", *rows[0]]
+            writer = csv.DictWriter(file, fieldnames=fields)
             writer.writeheader()
             writer.writerows(records)
     print(f"{len(rows)} listings, {len(summary)} model labels")

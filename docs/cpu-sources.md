@@ -28,15 +28,15 @@ was retired because it offers build-only prices. Its archived files are ignored.
 
 ## Audit findings
 
-Run `python -m preprocessing.audit_cpu`. Of 328 rows, 155 were candidates across
-62 models, 146 needed review and 27 were excluded. Only 34 models had candidates
-from multiple stores. The 100 parsed model labels include a workstation model.
-Condition was unknown on 327 rows and packaging on 119. Candidates still require
-condition checks before new-only training. No external benchmark files were present.
+Run `python -m preprocessing.audit_cpu`. The 328 rows include 156 candidates,
+146 offers with review flags and 26 exclusions. Both candidates and review
+offers are ranked. Of 91 models with offers, 43 have three results, 22 have
+two and 26 have one. Condition was unknown on 327 rows and packaging on 119.
+The rankings combine used and unspecified condition across packaging types.
 
-The audit excludes complete systems, workstation parts, known used, build-only
-and sold-out offers. It holds unconfirmed stock, duplicate titles or URLs,
-invalid prices and inconsistent model names for review. The three conflicting
+The audit excludes complete systems, workstation parts, build-only and sold-out
+offers, unmatched titles, duplicate URLs, invalid URLs and invalid prices.
+Unconfirmed stock and title discrepancies remain visible. The three conflicting
 URLs were checked against detail headings. TechMatched's Ryzen 9 7900X and
 Ultra 7 265K and PakByte's 7950X headings agreed with the catalog titles.
 
@@ -45,4 +45,4 @@ With three or more stores it flags prices over 25% away from the median of
 store medians. With two it flags both sides of a gap exceeding 25% of the
 lower median. These thresholds are review heuristics. Packaging differences
 can explain some gaps. Summary ranges include review prices and unconfirmed
-stock. The in_stock_stores column counts only candidate stores.
+stock. The in_stock_stores column counts eligible stores showing explicit stock.

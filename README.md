@@ -14,12 +14,22 @@ After setup, try one page per store or follow catalog pagination.
 .\.venv\Scripts\python.exe -m scrapers.cpu parastech dadducharger
 .\.venv\Scripts\python.exe -m scrapers.cpu all --pages 20
 .\.venv\Scripts\python.exe -m preprocessing.audit_cpu
+.\.venv\Scripts\python.exe -m recommendation.cpu "Ryzen 5 5600"
 ```
 
 Each run saves dated CSV files in `data/raw`. Check collection warnings before auditing.
 The audit reads the latest file per active store. A failed store refresh may leave
 an older file in use. Verify the snapshot column. The audit writes `cpu_audit.csv`
-and `cpu_models.csv` in `data/processed`. AMD House is excluded.
+and `cpu_models.csv` plus the ranked `cpu_top_three.csv` in `data/processed`.
+AMD House is excluded. The model comes from the listing title. The original
+product_url remains the purchase link. url_model and url_model_mismatch are
+diagnostics only.
+
+Results use snapshot prices. Used, tray and unknown-condition options qualify.
+Check stock for cart_enabled or unknown offers. Pass `--skip "PRODUCT_URL"`
+to the recommendation command to replace an unavailable listing for that query.
+Repeat the option for multiple links. Refresh and rerun the audit to update
+saved rankings. Ties prefer confirmed stock, then store name and URL.
 
 ## Setup on Windows
 
