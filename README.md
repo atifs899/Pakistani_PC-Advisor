@@ -31,6 +31,11 @@ to the recommendation command to replace an unavailable listing for that query.
 Repeat the option for multiple links. Refresh and rerun the audit to update
 saved rankings. Ties prefer confirmed stock, then store name and URL.
 
+## CPU benchmarks and training data
+
+Follow the [benchmark integration guide](docs/cpu-training.md) to generate
+model coverage and the regression dataset after the CPU audit.
+
 ## Setup on Windows
 
 Tested with Python 3.14.10. In PowerShell, run these commands from the
