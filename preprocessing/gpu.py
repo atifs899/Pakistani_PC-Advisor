@@ -1,12 +1,12 @@
 """Audit GPU listings and build one row per chip and memory capacity."""
-from collections import Counter, defaultdict
-import csv
+from collections import defaultdict
 import re
 from statistics import median
-from urllib.parse import urlsplit
 
+
+from preprocessing.listings import audit_latest, inspect_listing, write_tables
 from preprocessing.gpu_scores import chip_name, EXTERNAL
-from preprocessing.training import PROCESSED, VERSION, read
+from preprocessing.training import VERSION, read
 from scrapers.gpu import GPU_CATALOGS
 
 
@@ -23,31 +23,7 @@ def gpu_model(title):
 
 
 def inspect(row):
-    name = row["raw_product_name"]
-    key = gpu_model(name)
-    flags = []
-    if not key:
-        flags.append("unresolved")
-    if row["availability"] == "out_of_stock":
-        flags.append("out_of_stock")
-    if row["build_only"].lower() != "false":
-        flags.append("build_only")
-    url = urlsplit(row["product_url"])
-    if url.scheme != "https" or url.netloc != urlsplit(GPU_CATALOGS[row["store"]].url).netloc:
-        flags.append("invalid_link")
-    if not row["price_pkr"].isdigit() or int(row["price_pkr"]) <= 0:
-        flags.append("invalid_price")
-    excluded = bool(flags)
-    condition = row["condition"]
-    if re.search(r"\b(used|refurbished|open[ -]box|pre[ -]owned)\b", name + " " + url.path, re.I):
-        condition = "used"
-    if row["availability"] not in {"in_stock", "out_of_stock"}:
-        flags.append("verify_stock")
-    slug_model = gpu_model(url.path.split("/")[-2 if url.path.endswith("/") else -1].replace("-", " "))
-    if key and slug_model and key != slug_model:
-        flags.append("url_model_conflict")
-    return dict(row, model=key, condition=condition, flags="|".join(flags),
-                status="exclude" if excluded else "review" if flags else "candidate")
+    return inspect_listing(row, GPU_CATALOGS, gpu_model)
 
 
 def integrate(rows, scores):
@@ -77,26 +53,8 @@ def integrate(rows, scores):
 
 
 def main():
-    audit = []
-    for store in GPU_CATALOGS:
-        file = max((PROCESSED.parent / "raw").glob(f"{store}_gpu_*.csv"), default=None)
-        if not file:
-            raise FileNotFoundError(f"Missing GPU snapshot for {store}")
-        for row in read(file):
-            if row["store"] != store:
-                raise ValueError(f"Unexpected retailer in {file}")
-            audit.append(inspect(dict(row, snapshot=file.name)))
-    coverage = list(integrate(audit, read(EXTERNAL / "gpu_scores.csv")))
-    training = [r for r in coverage if not r["exclusion"]]
-    for name, records in (("audit", audit), ("coverage", coverage), ("training", training)):
-        if not records:
-            raise ValueError(f"Empty GPU {name}")
-        with (PROCESSED / f"gpu_{name}.csv").open("w", encoding="utf-8-sig", newline="") as out:
-            writer = csv.DictWriter(out, fieldnames=list(records[0]))
-            writer.writeheader()
-            writer.writerows(records)
-        print(name, len(records))
-    print(Counter(r["exclusion"] for r in coverage))
+    audit = audit_latest("gpu", GPU_CATALOGS, gpu_model)
+    write_tables("gpu", audit, list(integrate(audit, read(EXTERNAL / "gpu_scores.csv"))))
 
 
 if __name__ == "__main__":
