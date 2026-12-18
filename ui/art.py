@@ -79,5 +79,19 @@ def graphics_card():
     {fans}</g></svg>"""
 
 
+def memory():
+    contacts = "".join(f'<path d="M{x} 42v14"/>' for x in range(-153, 155, 5) if abs(x-12) > 5)
+    chips = "".join(f'<rect x="{x}" y="-18" width="31" height="48" rx="3"/>'
+                    for x in range(-155, 140, 40))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 220">
+    <defs><linearGradient id="pcb" x2="1" y2="1"><stop stop-color="#635ce2"/>
+    <stop offset="1" stop-color="#161b51"/></linearGradient></defs>
+    <g transform="translate(222 110) rotate(-14) skewX(-8)">
+    <rect x="-167" y="-47" width="334" height="96" rx="6" fill="url(#pcb)" stroke="#adb6ff"/>
+    <g stroke="#f9ce81" stroke-width="3">{contacts}</g>
+    <path d="M-165 -39h83l12 9H68l12 -9h85" fill="none" stroke="#6cfce0" stroke-width="4"/>
+    <g fill="#101533" stroke="#8589eb">{chips}</g></g></svg>"""
+
+
 def uri(svg):
     return "data:image/svg+xml;base64," + b64encode(svg.encode()).decode()

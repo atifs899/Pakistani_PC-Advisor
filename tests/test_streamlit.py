@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from recommendation.engine import CpuAdvisor, GpuAdvisor
+from recommendation.engine import CpuAdvisor, GpuAdvisor, RamAdvisor
+from preprocessing.ram import profile
 from ui.catalog import CATEGORIES
 
 CPU = "AMD Ryzen 5 5600"
@@ -30,6 +31,11 @@ def app(monkeypatch, tmp_path):
     gpu = GpuAdvisor([card], lambda name: 220000)
     monkeypatch.setitem(CATEGORIES, "gpu", replace(CATEGORIES["gpu"], loader=lambda: gpu,
                                                  sources=(source,)))
+    name = CATEGORIES["ram"].default
+    ram = RamAdvisor([dict(listing(name, 50000), raw_product_name=name)], lambda name: 51000,
+                     [profile(name)])
+    monkeypatch.setitem(CATEGORIES, "ram", replace(CATEGORIES["ram"], loader=lambda: ram,
+                                                 sources=(source,)))
     return AppTest.from_file(str(Path(__file__).parents[1] / "app.py"), default_timeout=20).run()
 
 
@@ -41,7 +47,7 @@ def submit(app):
 def test_unavailable_estimate_and_model_switch(app):
     assert not app.exception
     assert [t.label for t in app.tabs] == ["Store offers", "Similar CPUs", "Best value"]
-    assert app.button(key="category_ram").disabled
+    assert app.button(key="category_ssd").disabled
     assert len(app.get("link_button")) == 3
     app.selectbox[0].select(OTHER)
     submit(app)
@@ -62,6 +68,17 @@ def test_budget_hide_restore_and_empty_results(app):
     submit(app)
     assert not app.get("link_button")
     assert any("No matching" in i.value for i in app.info)
+
+
+def test_memory_configuration(app):
+    app.button(key="category_ram").click().run()
+    assert not app.exception
+    assert app.selectbox[0].value == CATEGORIES["ram"].default
+    assert app.tabs[1].label == "Similar RAM"
+    assert len(app.get("link_button")) == 1
+    app.number_input[0].set_value(45000)
+    submit(app)
+    assert not app.get("link_button")
 
 
 def test_switch_between_independent_catalogs(app):

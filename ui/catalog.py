@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from urllib.parse import urlsplit
 
-from recommendation.engine import CpuAdvisor, GpuAdvisor
+from recommendation.engine import CpuAdvisor, GpuAdvisor, RamAdvisor
 from preprocessing.training import PROCESSED
 from ml.train import MODELS
 
@@ -24,6 +24,18 @@ def gpu_details(advisor, result):
         details += [f'Blender {row["blender_version"]}', f'{result["blender_score"]:,.0f} points',
                     f'{row["runs"]} runs']
     return details
+
+
+def ram_details(advisor, result):
+    row = advisor.specs.get(result["model"], {})
+    parts = result["model"].split(" MT/s ")[-1].split()
+    if parts[0] == "Unspecified":
+        parts[0] = "Form factor unknown"
+    if not row.get("modules") or row["modules"] == "unknown":
+        parts.append("Module count unknown")
+    if row.get("latency") == "unknown":
+        parts.append("CL unknown")
+    return parts
 
 
 @dataclass(frozen=True)
@@ -49,7 +61,12 @@ CATEGORIES = {
                     "Check case clearance, power supply and connectors.",
                     (PROCESSED / "gpu_audit.csv", PROCESSED / "gpu_coverage.csv",
                      MODELS / "gpu_model.joblib"), score_field="blender_score"),
-    "ram": Category("RAM", "view_week"),
+    "ram": Category("RAM", "view_week", RamAdvisor.load,
+                    "DDR5 32GB 6000 MT/s DIMM (2x16GB) CL36", ram_details,
+                    "Same DDR generation, capacity, form factor and listed module count. "
+                    "Transfer rate alone cannot predict application performance.",
+                    (PROCESSED / "ram_audit.csv", PROCESSED / "ram_coverage.csv",
+                     MODELS / "ram_model.joblib"), score_field="speed_mt"),
     "ssd": Category("SSD", "storage"),
 }
 

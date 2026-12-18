@@ -2,7 +2,7 @@ from html import escape
 
 import streamlit as st
 
-from ui.art import LOGO, chip, graphics_card, uri
+from ui.art import LOGO, chip, graphics_card, memory, uri
 from ui.catalog import CATEGORIES, STORES, difference, offer_link, price, snapshot
 
 
@@ -13,7 +13,7 @@ def header(advisor):
         st.html(f'<div class="fresh">{stores} stores &nbsp; · &nbsp; Snapshot {snapshot(advisor.listings)}</div>')
         with st.popover("How it works", icon=":material/help_outline:"):
             st.write("Select a model and an optional budget in Pakistani rupees. Compare prices to apply both.")
-            st.write("Average errors on held-out families were Rs. 14,602 for CPUs and Rs. 45,885 for GPUs. "
+            st.write("Average errors on held-out families were Rs. 14,602 for CPUs, Rs. 45,885 for GPUs and Rs. 16,722 for RAM. "
                      "The RTX 5090 error was about Rs. 910,000. Check retailer prices before buying.")
             st.write("Listings may include used parts. Prices exclude delivery and payment fees. Confirm price, stock and condition before buying.")
             st.write("Hide a listing with × to show the next cheapest offer. This affects only your session.")
@@ -42,7 +42,8 @@ def controls(key, advisor):
                         st.rerun()
         with st.form(f"search_{key}", border=False):
             left, mid, right = st.columns([5, 3, 2], vertical_alignment="bottom")
-            name = left.selectbox(f"{category.label} model", names, index=names.index(selected),
+            label = "RAM configuration" if key == "ram" else f"{category.label} model"
+            name = left.selectbox(label, names, index=names.index(selected),
                                   key=f"selection_{key}")
             budget = mid.number_input("Budget (PKR)", min_value=1, step=1000, value=limit,
                                       placeholder="No limit", key=f"budget_{key}")
@@ -61,11 +62,12 @@ def hero(key, advisor, result):
     if delta == 0:
         label = "At estimate"
     gap = price(abs(delta)) if delta is not None else "—"
-    artwork = {"cpu": chip, "gpu": graphics_card}.get(key)
+    heading = result["model"].split(" MT/s ")[0] + " MT/s" if key == "ram" else result["model"]
+    artwork = {"cpu": chip, "gpu": graphics_card, "ram": memory}.get(key)
     image = f'<img alt="" src="{uri(artwork())}">' if artwork else ""
     st.html(f"""<div class="hero">{image}
         <div class="eyebrow">{category.label} PRICE OVERVIEW</div>
-        <h1>{escape(result["model"])}</h1><div class="details">{details}</div>
+        <h1>{escape(heading)}</h1><div class="details">{details}</div>
         <div class="metrics">
         <div><small>Estimated price</small><b>{price(result["predicted_pkr"])}</b></div>
         <div><small>Lowest offer</small><b class="mint">{price(best["price_pkr"]) if best else '—'}</b></div>
@@ -85,9 +87,11 @@ def offer(row, section, hidden, key):
     if exact:
         note = difference(row["below_estimate_pkr"])
     elif section == "similar":
-        note = f'{row["performance_change_pct"]:+.1f}% performance'
+        metric = "transfer rate" if key == "ram" else "performance"
+        note = f'{row["performance_change_pct"]:+.1f}% {metric}'
     else:
-        note = f'{row["score_per_1000_pkr"]:.2f} pts / Rs. 1,000'
+        unit = "MT/s" if key == "ram" else "pts"
+        note = f'{row["score_per_1000_pkr"]:.2f} {unit} / Rs. 1,000'
     tag = f'{section}_{row["rank"]}'
     with st.container(key=f"offer_{tag}"):
         shop, status, amount, action, hide = st.columns([4, 1.8, 2.5, 1.85, .5], vertical_alignment="center")
@@ -103,7 +107,7 @@ def offer(row, section, hidden, key):
                        help="Hide this offer and show the next available listing"):
             hidden.add(row["product_url"])
             st.rerun()
-        if key == "gpu":
+        if key in {"gpu", "ram"}:
             st.html(f'<div class="sub">{escape(row["raw_product_name"])}</div>')
         flags = set(row["flags"].split("|"))
         if flags & {"url_model_conflict", "check_price", "price_gap", "check_packaging"}:
@@ -117,21 +121,30 @@ def results(key, result, hidden):
     if hidden and st.button(f"Restore hidden offers ({len(hidden)})", icon=":material/undo:"):
         hidden.clear()
         st.rerun()
-    labels = ["Store offers", f"Similar {CATEGORIES[key].label}s", "Best value"]
+    ram = key == "ram"
+    if ram:
+        if " Unspecified" in result["model"]:
+            st.warning("These titles omit the form factor. Verify desktop DIMM or laptop SO-DIMM with the store.")
+        st.caption("Offers match listed specifications across brands. Check module count, slots, "
+                   "motherboard support and XMP or EXPO requirements before buying.")
+    metric = "transfer rate" if ram else "score"
+    labels = ["Store offers", "Similar RAM" if ram else f"Similar {CATEGORIES[key].label}s", "Best value"]
     for section, tab in zip(("exact", "similar", "value"), st.tabs(labels, key="results")):
         with tab:
             if section != "exact":
                 if not result.get(CATEGORIES[key].score_field):
-                    st.info("No comparable benchmark data for this model.")
+                    st.info("Alternatives require a known form factor and memory specifications." if ram else
+                            "No comparable benchmark data for this model.")
                     continue
                 if section == "similar":
-                    st.caption("Within 10% of the selected score, closest first. " + CATEGORIES[key].guidance)
+                    st.caption(f"Within 10% of the selected {metric}, closest first. " + CATEGORIES[key].guidance)
                 else:
                     cap = result["value_cap_pkr"]
                     if not cap:
                         st.info("Enter a budget to compare value.")
                         continue
-                    st.caption(f"Highest performance per Rs. 1,000 up to {price(cap)}, with at least 90% of the selected score. " + CATEGORIES[key].guidance)
+                    measure = "transfer rate" if ram else "performance"
+                    st.caption(f"Highest {measure} per Rs. 1,000 up to {price(cap)}, with at least 90% of the selected {metric}. " + CATEGORIES[key].guidance)
             if not result[section]:
                 st.info("No matching offers. Try a higher budget or restore hidden offers."
                         if result["budget_pkr"] or hidden else "No eligible offers in this snapshot.")
