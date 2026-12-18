@@ -4,11 +4,14 @@ from collections import defaultdict
 from ml.predict import UnknownModel, load_predictor
 from preprocessing.audit_cpu import model
 from preprocessing.gpu import gpu_model
+from preprocessing.ram import ram_model
 from preprocessing.training import PROCESSED, read
 from recommendation.cpu import top_three
 
 
 class Advisor:
+    score_field = "blender_score"
+
     def __init__(self, listings, predict, coverage=()):
         self.listings = listings
         self.predict = predict
@@ -68,7 +71,7 @@ class Advisor:
                 if not other_score or other_score * 100 < 90 * score:
                     continue
                 best = offers[0]
-                item = dict(best, blender_score=other_score,
+                item = dict(best, **{self.score_field: other_score},
                             performance_change_pct=100 * (other_score - score) / score,
                             score_per_1000_pkr=other_score * 1000 / best["price_pkr"])
                 if other_score * 100 <= 110 * score:
@@ -80,7 +83,7 @@ class Advisor:
             return [dict(row, rank=i) for i, row in enumerate(sorted(items, key=key)[:3], 1)]
 
         return dict(model=selected, predicted_pkr=estimate, budget_pkr=budget, exact=exact,
-                    socket=reference.get("socket"), blender_score=score, value_cap_pkr=cap,
+                    socket=reference.get("socket"), **{self.score_field: score}, value_cap_pkr=cap,
                     similar=ranked(similar, lambda r: (abs(r["performance_change_pct"]),
                                                        r["price_pkr"], r["model"])),
                     value=ranked(value, lambda r: (-r["score_per_1000_pkr"],
@@ -103,3 +106,18 @@ class GpuAdvisor(Advisor):
     @staticmethod
     def compatible(row, reference):
         return int(row.get("vram_gb") or 0) >= int(reference.get("vram_gb") or 0) > 0
+
+
+class RamAdvisor(Advisor):
+    component = "ram"
+    normalize = staticmethod(ram_model)
+    score_field = "speed_mt"
+
+    def _score(self, name, reference):
+        row = self.specs.get(name, {})
+        if reference.get("form_factor") not in {"DIMM", "SO-DIMM"}:
+            return None
+        fields = ("ddr", "capacity_gb", "form_factor", "modules")
+        if any(not reference.get(k) or row.get(k) != reference[k] for k in fields):
+            return None
+        return int(row.get("speed_mt") or 0) or None
