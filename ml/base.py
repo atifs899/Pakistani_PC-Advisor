@@ -1,0 +1,47 @@
+"""Shared contracts and fold-local regression pipelines for component prices."""
+from dataclasses import dataclass
+from typing import Callable
+
+import numpy as np
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+
+@dataclass(frozen=True)
+class Component:
+    name: str
+    numeric: tuple[str, ...]  # First feature is the simple regression predictor.
+    categorical: tuple[str, ...]
+    load_rows: Callable
+    normalize: Callable
+    family: Callable
+
+    def matrix(self, rows):
+        values = []
+        for row in rows:
+            numbers = [float(row[k]) for k in self.numeric]
+            labels = [row[k] for k in self.categorical]
+            if not np.isfinite(numbers).all() or any(not label for label in labels):
+                raise ValueError("Missing or invalid component features")
+            values.append(numbers + labels)
+        return np.asarray(values, dtype=object)
+
+
+def candidates(component):
+    n = len(component.numeric)
+    categories = list(range(n, n + len(component.categorical)))
+
+    def pipeline(regressor, simple=False):
+        columns = [("numeric", StandardScaler(), [0] if simple else list(range(n)))]
+        if categories and not simple:
+            encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
+            columns.append(("categories", encoder, categories))
+        return make_pipeline(ColumnTransformer(columns), regressor)
+
+    return {
+        "simple": pipeline(LinearRegression(), simple=True),
+        "multiple": pipeline(LinearRegression()),
+        "ridge": pipeline(Ridge(alpha=1.0)),
+    }
