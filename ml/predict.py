@@ -9,22 +9,33 @@ from ml.components import COMPONENTS
 from ml.train import MODELS
 
 
-def predict_price(component, name, *, features=None, folder=MODELS):
+class UnknownModel(ValueError):
+    """The component is absent from the trained feature catalog."""
+
+
+def load_predictor(component, folder=MODELS):
+    """Load once for a batch of estimates or a recommendation session."""
     spec = COMPONENTS[component]
     bundle = joblib.load(folder / f"{component}_model.joblib")
     meta = bundle["metadata"]
     if (meta["component"] != component or meta["sklearn"] != sklearn.__version__
             or tuple(meta["features"]) != spec.numeric + spec.categorical):
         raise ValueError("Incompatible model. Retrain with the current feature schema.")
-    key = spec.normalize(name)
-    if features is None:
-        features = bundle["catalog"].get(key)
+    def predict(name, *, features=None):
         if features is None:
-            raise ValueError(f"No exact trained catalog match for {name!r}")
-    price = float(bundle["pipeline"].predict(spec.matrix([features]))[0])
-    if not math.isfinite(price) or price <= 0:
-        raise ValueError("Estimate outside usable price range")
-    return round(price)
+            features = bundle["catalog"].get(spec.normalize(name))
+            if features is None:
+                raise UnknownModel(f"No exact trained catalog match for {name!r}")
+        price = float(bundle["pipeline"].predict(spec.matrix([features]))[0])
+        if not math.isfinite(price) or price <= 0:
+            raise ValueError("Estimate outside usable price range")
+        return round(price)
+
+    return predict
+
+
+def predict_price(component, name, *, features=None, folder=MODELS):
+    return load_predictor(component, folder)(name, features=features)
 
 
 if __name__ == "__main__":
