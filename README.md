@@ -1,9 +1,35 @@
 # PC Search Adviser
 
-The first milestone is a CPU adviser for Pakistani shoppers. It will compare
-in-stock offers for an exact model, estimate its market price in PKR from
-benchmarks and specifications, and suggest similar CPUs. GPU, RAM and SSD
-support will follow once the CPU pipeline works end to end.
+The Streamlit app compares Pakistani CPU listings, estimates market prices
+and recommends same-socket alternatives. GPU, RAM and SSD are disabled until
+their catalogs and recommendation engines are available.
+
+## Run the frontend
+
+After setup and the CPU audit, run this command from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
+```
+
+Open [PC Search Adviser](http://127.0.0.1:8502) on the same PC. Select a CPU,
+optionally enter a maximum price in PKR, and click **Compare prices**.
+The × button hides an offer across the session. Use **Restore hidden offers**
+to clear those choices. Store links open retailer pages. No purchases are made
+by this app. Stop the server with Ctrl+C in the terminal that launched it.
+
+The app reads saved snapshots. It requires `data/processed/cpu_audit.csv`.
+Generate coverage and train the model for alternatives and estimates. Data
+and model files are ignored by Git. On a fresh clone follow the steps below
+before launching. Rerun the app after refreshing files to load their new versions.
+
+### Add another category
+
+In `ui/catalog.py`, supply the category's loader, default model, specification
+formatter, benchmark field, comparison guidance and input file paths. The loader
+returns an adviser with names, listings and a recommend method accepting budget
+and unavailable URLs. Adapt results to the exact, similar and value sections in
+`ui/views.py`. Ranking and compatibility checks belong in the category engine.
 
 ## CPU collection
 
