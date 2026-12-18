@@ -43,6 +43,13 @@ training files. Open `data/processed/cpu_eda.html` locally to explore price
 distributions, correlations, vendor comparisons and held-out errors.
 See [Phase 5 findings](docs/cpu-eda.md) for the December snapshot.
 
+## Train and use the price model
+
+After preparing the training files, run `python -m ml.train cpu` and then
+`python -m ml.predict cpu "Ryzen 5 5600"` inside the virtual environment.
+See the [Phase 6 results and extension guide](docs/cpu-model.md) for the
+validation design, local artifacts and instructions for new categories.
+
 ## Setup on Windows
 
 Tested with Python 3.14.10. In PowerShell, run these commands from the
@@ -56,9 +63,8 @@ python -m venv .venv
 ```
 
 For an existing environment, rerun the last two commands to verify it.
-The tests use sample HTML and an in-memory SQLite database. They make no
-network requests. We will add analysis, ML and Streamlit dependencies as
-those features are implemented.
+The tests run offline with sample HTML, an in-memory SQLite database and
+small synthetic datasets for regression and model loading.
 
 ## Project layout
 
