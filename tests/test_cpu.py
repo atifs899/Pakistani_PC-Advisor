@@ -78,7 +78,7 @@ def test_build_only_offer_is_flagged():
 
 
 def test_no_cards():
-    with pytest.raises(ValueError, match="no CPU cards"):
+    with pytest.raises(ValueError, match="no product cards"):
         parse_page("buyerspk", "<html>Access denied</html>")
 
 
@@ -132,3 +132,13 @@ def test_junaid_offset(monkeypatch):
     rows, warnings = cpu.crawl("junaidtech", 3, None)
     assert len(rows) == 3 and not warnings
     assert fetch.call_args.args[1].endswith("?page=3")
+
+
+def test_gpu_czone_uses_offsets_without_changing_cpu(monkeypatch):
+    from scrapers.gpu import GPU_CATALOGS
+    fetch = mock_pages(monkeypatch, "User-agent: *\nAllow: /",
+                       GRID + "<span>2 Products</span>", GRID.replace("5600", "5800") + "<span>2 Products</span>")
+    rows, warnings = cpu.crawl("czone", 3, None, GPU_CATALOGS)
+    assert len(rows) == 2 and not warnings
+    assert fetch.call_args.args[1].endswith("?page=2")
+    assert not CATALOGS["czone"].offset_pages

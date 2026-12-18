@@ -14,6 +14,7 @@ class Catalog:
     card: str
     title: str
     price: str
+    offset_pages: bool = False
 
 
 CATALOGS = {
@@ -127,14 +128,14 @@ def parse_card(card, spec, stock):
     }
 
 
-def parse_page(store, html):
-    spec = CATALOGS[store]
+def parse_page(store, html, catalogs=CATALOGS):
+    spec = catalogs[store]
     page = BeautifulSoup(html, "html.parser")
     cards = page.select(spec.card)
     if not cards:
         if store == "czone" and "No Results Found" in page.stripped_strings:
             return [], None, []
-        raise ValueError("no CPU cards found, check page layout or access")
+        raise ValueError("no product cards found, check page layout or access")
     stock = daddu_stock(page) if store == "dadducharger" else {}
     rows, warnings = [], []
     for index, card in enumerate(cards, 1):
@@ -142,7 +143,7 @@ def parse_page(store, html):
             rows.append(parse_card(card, spec, stock))
         except ValueError as exc:
             warnings.append(f"card {index}: {exc}")
-    if store == "junaidtech" and page.select_one(".load-more-btn"):
+    if (store == "junaidtech" and page.select_one(".load-more-btn")) or spec.offset_pages:
         total = next((int(m[1]) for text in page.stripped_strings
                       if (m := re.fullmatch(r"(\d+) Products", text))), None)
         if total:

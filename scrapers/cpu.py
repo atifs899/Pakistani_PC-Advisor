@@ -24,8 +24,8 @@ def fetch(session, url):
     return response.content.decode("utf-8")
 
 
-def crawl(store, limit, session):
-    base = CATALOGS[store].url
+def crawl(store, limit, session, catalogs=CATALOGS):
+    base = catalogs[store].url
     rules = RobotFileParser()
     robots = fetch(session, urljoin(base, "/robots.txt"))
     if "<html" in robots.lower() or "user-agent:" not in robots.lower():
@@ -40,7 +40,7 @@ def crawl(store, limit, session):
             raise ValueError(f"robots.txt excludes {url}")
         time.sleep(delay)
         html = fetch(session, url)
-        if store == "czone" and number == 1:
+        if store == "czone" and not catalogs[store].offset_pages and number == 1:
             categories = list(dict.fromkeys(
                 urljoin(base, a["href"]) for a in BeautifulSoup(html, "html.parser").select("a[href]")
                 if re.fullmatch(r"/processors-[a-z0-9-]+-pt\.\d+\.aspx", a["href"])
@@ -48,12 +48,12 @@ def crawl(store, limit, session):
             if not categories:
                 warnings.append("no CPU subcategories found")
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        items, href, issues = parse_page(store, html)
+        items, href, issues = parse_page(store, html, catalogs)
         previous_count = len(rows)
         warnings.extend(f"page {number}: {issue}" for issue in issues)
         for item in items:
             rows.setdefault(item["product_url"], dict(store=store, **item, source_page=url, observed_utc=stamp))
-        if store == "junaidtech" and isinstance(href, int):
+        if isinstance(href, int):
             if len(rows) >= href:
                 break
             if issues or len(rows) - previous_count != len(items) or not items or number == limit:
@@ -78,14 +78,14 @@ def crawl(store, limit, session):
     return list(rows.values()), warnings
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Collect CPU listing snapshots in data/raw")
-    parser.add_argument("stores", nargs="+", choices=[*CATALOGS, "all"])
+def main(component="cpu", catalogs=CATALOGS):
+    parser = argparse.ArgumentParser(description=f"Collect {component} listing snapshots in data/raw")
+    parser.add_argument("stores", nargs="+", choices=[*catalogs, "all"])
     parser.add_argument("--pages", type=int, default=1, help="maximum pages per store (default 1)")
     args = parser.parse_args()
     if args.pages < 1:
         parser.error("--pages must be positive")
-    stores = CATALOGS if "all" in args.stores else dict.fromkeys(args.stores)
+    stores = catalogs if "all" in args.stores else dict.fromkeys(args.stores)
     output = Path(__file__).resolve().parents[1] / "data" / "raw"
     output.mkdir(parents=True, exist_ok=True)
     failed = False
@@ -93,13 +93,13 @@ def main():
         try:
             with requests.Session() as session:
                 session.headers["User-Agent"] = AGENT
-                rows, warnings = crawl(store, args.pages, session)
+                rows, warnings = crawl(store, args.pages, session, catalogs)
             for message in warnings:
                 print(f"{store}: {message}")
             if not rows:
                 raise ValueError("no valid prices")
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-            path = output / f"{store}_cpu_{stamp}.csv"
+            path = output / f"{store}_{component}_{stamp}.csv"
             with path.open("x", newline="", encoding="utf-8-sig") as file:
                 writer = csv.DictWriter(file, fieldnames=list(rows[0]))
                 writer.writeheader()
