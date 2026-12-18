@@ -27,6 +27,11 @@ def main():
         result = advisor.recommend(name, budget=budget, unavailable=hidden)
     except FileNotFoundError:
         st.error("No audited offers found. Run the collection and audit steps in README.md.")
+        for code, category in CATEGORIES.items():
+            if code != key and category.loader and category.sources[0].exists():
+                if st.button(f"Switch to {category.label}"):
+                    st.session_state.category = code
+                    st.rerun()
         return
     except ValueError as exc:
         st.error(str(exc))

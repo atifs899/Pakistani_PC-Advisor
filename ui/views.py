@@ -2,7 +2,7 @@ from html import escape
 
 import streamlit as st
 
-from ui.art import LOGO, chip, uri
+from ui.art import LOGO, chip, graphics_card, uri
 from ui.catalog import CATEGORIES, STORES, difference, offer_link, price, snapshot
 
 
@@ -13,7 +13,8 @@ def header(advisor):
         st.html(f'<div class="fresh">{stores} stores &nbsp; · &nbsp; Snapshot {snapshot(advisor.listings)}</div>')
         with st.popover("How it works", icon=":material/help_outline:"):
             st.write("Select a model and an optional budget in Pakistani rupees. Compare prices to apply both.")
-            st.write("Estimates are based on a fitted model. The CPU model missed by about Rs. 14,602 on average in family validation.")
+            st.write("Average errors on held-out families were Rs. 14,602 for CPUs and Rs. 45,885 for GPUs. "
+                     "The RTX 5090 error was about Rs. 910,000. Check retailer prices before buying.")
             st.write("Listings may include used parts. Prices exclude delivery and payment fees. Confirm price, stock and condition before buying.")
             st.write("Hide a listing with × to show the next cheapest offer. This affects only your session.")
 
@@ -60,7 +61,8 @@ def hero(key, advisor, result):
     if delta == 0:
         label = "At estimate"
     gap = price(abs(delta)) if delta is not None else "—"
-    image = f'<img alt="" src="{uri(chip())}">' if key == "cpu" else ""
+    artwork = {"cpu": chip, "gpu": graphics_card}.get(key)
+    image = f'<img alt="" src="{uri(artwork())}">' if artwork else ""
     st.html(f"""<div class="hero">{image}
         <div class="eyebrow">{category.label} PRICE OVERVIEW</div>
         <h1>{escape(result["model"])}</h1><div class="details">{details}</div>
@@ -70,13 +72,15 @@ def hero(key, advisor, result):
         <div><small>{label}</small><b>{gap}</b></div></div></div>""")
 
 
-def offer(row, section, hidden):
+def offer(row, section, hidden, key):
     store = STORES.get(row["store"], row["store"])
     exact = section == "exact"
     title = store if exact else row["model"]
-    subtitle = " · ".join(([store] if not exact else []) + [
-        row["packaging"].title() if row["packaging"] != "unknown" else "Packaging unknown",
-        "Condition unknown" if row["condition"] == "unknown" else row["condition"].title()])
+    labels = [store] if not exact else []
+    if "packaging" in row:
+        labels.append(row["packaging"].title() if row["packaging"] != "unknown" else "Packaging unknown")
+    labels.append("Condition unknown" if row["condition"] == "unknown" else row["condition"].title())
+    subtitle = " · ".join(labels)
     stock = row["availability"] == "in_stock"
     if exact:
         note = difference(row["below_estimate_pkr"])
@@ -99,13 +103,17 @@ def offer(row, section, hidden):
                        help="Hide this offer and show the next available listing"):
             hidden.add(row["product_url"])
             st.rerun()
+        if key == "gpu":
+            st.html(f'<div class="sub">{escape(row["raw_product_name"])}</div>')
         flags = set(row["flags"].split("|"))
         if flags & {"url_model_conflict", "check_price", "price_gap", "check_packaging"}:
-            st.caption("Check the model on the retailer page. Its URL names a different CPU."
+            st.caption("Check the model on the retailer page. Its URL names a different component."
                        if "url_model_conflict" in flags else "Verify this listing's price and packaging with the store.")
 
 
 def results(key, result, hidden):
+    if key == "gpu" and result["model"].startswith("RTX 5090 "):
+        st.warning("RTX 5090 prices vary widely. The model missed by about Rs. 910,000 in validation. Prioritize store offers.")
     if hidden and st.button(f"Restore hidden offers ({len(hidden)})", icon=":material/undo:"):
         hidden.clear()
         st.rerun()
@@ -128,4 +136,4 @@ def results(key, result, hidden):
                 st.info("No matching offers. Try a higher budget or restore hidden offers."
                         if result["budget_pkr"] or hidden else "No eligible offers in this snapshot.")
             for row in result[section]:
-                offer(row, section, hidden)
+                offer(row, section, hidden, key)

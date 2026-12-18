@@ -55,5 +55,29 @@ def chip():
     </g></g></svg>"""
 
 
+def graphics_card():
+    blades = "".join(f'<path transform="rotate({angle})" d="M0 -12 Q-8 -32 10 -40 '
+                     'Q25 -38 29 -29 Q6 -26 7 -11Z" fill="url(#blade)"/>'
+                     for angle in range(0, 360, 40))
+    fans = "".join(f'<g transform="translate({x} 0)"><circle r="45" fill="#101739" '
+                   f'stroke="#8284d7" stroke-width="2"/>{blades}'
+                   '<circle r="13" fill="#858ce0"/><circle r="10" fill="#292b66"/></g>'
+                   for x in (-103, 0, 103))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 225">
+    <defs>
+    <linearGradient id="blade" x2=".55" y2="1"><stop stop-color="#d3d9ff"/>
+    <stop offset="1" stop-color="#333782"/></linearGradient>
+    <linearGradient id="deck" x2=".95" y2=".6"><stop stop-color="#8488e1"/>
+    <stop offset=".5" stop-color="#333979"/><stop offset="1" stop-color="#6269c3"/></linearGradient>
+    </defs>
+    <g transform="translate(233 112) rotate(-11) skewX(-9)">
+    <path d="M-151 45h158v24h-158Z" fill="#e7bb77"/>
+    <path d="M-160 -55l14 -12h300l18 16v91l-14 14Z" fill="url(#blade)" stroke="#aeafff"/>
+    <rect x="-160" y="-55" width="320" height="110" rx="11" fill="url(#deck)" stroke="#babffe"/>
+    <path d="M-165 66V-63h-13" stroke="#c4ceff" stroke-width="6" fill="none"/>
+    <path d="M-84 -60H50" stroke="#69fae4" stroke-width="3"/>
+    {fans}</g></svg>"""
+
+
 def uri(svg):
     return "data:image/svg+xml;base64," + b64encode(svg.encode()).decode()

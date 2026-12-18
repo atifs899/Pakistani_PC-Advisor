@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from recommendation.engine import CpuAdvisor
+from recommendation.engine import CpuAdvisor, GpuAdvisor
 from ui.catalog import CATEGORIES
 
 CPU = "AMD Ryzen 5 5600"
@@ -25,6 +25,11 @@ def app(monkeypatch, tmp_path):
     source.touch()
     monkeypatch.setitem(CATEGORIES, "cpu", replace(CATEGORIES["cpu"], loader=lambda: advisor,
                                                  sources=(source,)))
+    card = dict(listing("RTX 5060 TI 16GB", 225000), raw_product_name="MSI RTX 5060 Ti 16GB")
+    del card["packaging"]
+    gpu = GpuAdvisor([card], lambda name: 220000)
+    monkeypatch.setitem(CATEGORIES, "gpu", replace(CATEGORIES["gpu"], loader=lambda: gpu,
+                                                 sources=(source,)))
     return AppTest.from_file(str(Path(__file__).parents[1] / "app.py"), default_timeout=20).run()
 
 
@@ -36,7 +41,7 @@ def submit(app):
 def test_unavailable_estimate_and_model_switch(app):
     assert not app.exception
     assert [t.label for t in app.tabs] == ["Store offers", "Similar CPUs", "Best value"]
-    assert app.button(key="category_gpu").disabled
+    assert app.button(key="category_ram").disabled
     assert len(app.get("link_button")) == 3
     app.selectbox[0].select(OTHER)
     submit(app)
@@ -57,3 +62,16 @@ def test_budget_hide_restore_and_empty_results(app):
     submit(app)
     assert not app.get("link_button")
     assert any("No matching" in i.value for i in app.info)
+
+
+def test_switch_between_independent_catalogs(app):
+    app.number_input[0].set_value(33000)
+    submit(app)
+    app.button(key="category_gpu").click().run()
+    assert not app.exception
+    assert app.selectbox[0].value == "RTX 5060 TI 16GB"
+    assert app.number_input[0].value is None
+    assert len(app.get("link_button")) == 1
+    app.button(key="category_cpu").click().run()
+    assert app.selectbox[0].value == CPU
+    assert app.number_input[0].value == 33000

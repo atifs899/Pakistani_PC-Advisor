@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from urllib.parse import urlsplit
 
-from recommendation.engine import CpuAdvisor
+from recommendation.engine import CpuAdvisor, GpuAdvisor
 from preprocessing.training import PROCESSED
 from ml.train import MODELS
 
@@ -14,6 +14,16 @@ def cpu_details(advisor, result):
     return [f"{specs[key]} {unit}" for key, unit in (
         ("cores", "cores"), ("threads", "threads"), ("boost_ghz", "GHz boost"),
         ("socket", "socket")) if specs.get(key)]
+
+
+def gpu_details(advisor, result):
+    row = advisor.specs.get(result["model"], {})
+    details = [{"RTX": "NVIDIA", "GTX": "NVIDIA", "RX": "AMD", "ARC": "Intel"}.get(
+        result["model"].split()[0], "Desktop GPU")]
+    if result["blender_score"]:
+        details += [f'Blender {row["blender_version"]}', f'{result["blender_score"]:,.0f} points',
+                    f'{row["runs"]} runs']
+    return details
 
 
 @dataclass(frozen=True)
@@ -34,7 +44,11 @@ CATEGORIES = {
                     "Rendering scores may differ from gaming performance.",
                     (PROCESSED / "cpu_audit.csv", PROCESSED / "cpu_coverage.csv",
                      MODELS / "cpu_model.joblib"), score_field="blender_score"),
-    "gpu": Category("GPU", "developer_board"),
+    "gpu": Category("GPU", "developer_board", GpuAdvisor.load, "RTX 5060 TI 16GB", gpu_details,
+                    "Equal or higher VRAM. Blender scores are chip-level rendering results. "
+                    "Check case clearance, power supply and connectors.",
+                    (PROCESSED / "gpu_audit.csv", PROCESSED / "gpu_coverage.csv",
+                     MODELS / "gpu_model.joblib"), score_field="blender_score"),
     "ram": Category("RAM", "view_week"),
     "ssd": Category("SSD", "storage"),
 }
