@@ -25,6 +25,7 @@ class Category:
     details: Callable | None = None
     guidance: str = ""
     sources: tuple = ()
+    score_field: str = "score"
 
 
 CATEGORIES = {
@@ -32,7 +33,7 @@ CATEGORIES = {
                     "Same socket and Blender release. Check motherboard BIOS and graphics needs. "
                     "Rendering scores may differ from gaming performance.",
                     (PROCESSED / "cpu_audit.csv", PROCESSED / "cpu_coverage.csv",
-                     MODELS / "cpu_model.joblib")),
+                     MODELS / "cpu_model.joblib"), score_field="blender_score"),
     "gpu": Category("GPU", "developer_board"),
     "ram": Category("RAM", "view_week"),
     "ssd": Category("SSD", "storage"),

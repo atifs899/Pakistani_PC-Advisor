@@ -1,0 +1,59 @@
+"""Original vector marks for the app header and processor panel."""
+from base64 import b64encode
+
+LOGO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+<rect width="44" height="44" rx="12" fill="#5547ec"/>
+<g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">
+<rect x="11" y="11" width="20" height="20" rx="4"/>
+<path d="M16 7v4m5-4v4m5-4v4M7 16h4m-4 5h4m-4 5h4m5 5v4m5-4v4m10-19h4m-4 5h4"/>
+<circle cx="21" cy="21" r="5"/><path d="m25 25 10 10"/></g></svg>"""
+
+
+def chip():
+    traces = []
+    for side in (-1, 1):
+        for i in range(9):
+            y = 22 + 22*i
+            x = 125 + 9*(i%4)
+            dy = 27 if i < 4 else -27
+            traces.append(f'<g transform="translate(245 0) scale({side} 1)">'
+                          f'<path d="M65 {y+dy} H{x-27} L{x} {y} H300" stroke="#8e90ff" '
+                          f'opacity=".26" fill="none"/><circle cx="{x}" cy="{y}" r="2" fill="#9293f8"/></g>')
+    pins = "".join(f'<path d="M{i} 88v11 M88 {i}h11" stroke="#ffcd76" stroke-width="3.4"/>'
+                   for i in range(-80, 84, 8))
+    pads = "".join(f'<rect x="{i}" y="-79" width="5" height="4" rx=".7" fill="#f6c274"/>'
+                   for i in range(-73, 74, 9))
+    tracks = "".join(f'<g transform="rotate({a})">{pads}<path d="M-77 -72H77" stroke="#9397fa" fill="none"/></g>'
+                     for a in (0, 90, 180, 270))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 225">
+    <defs>
+    <linearGradient id="metal" x2=".8" y2="1">
+      <stop stop-color="#fff"/><stop offset=".32" stop-color="#b7b9e8"/>
+      <stop offset=".54" stop-color="#f0efff"/><stop offset="1" stop-color="#8387c5"/>
+    </linearGradient>
+    <linearGradient id="base"><stop stop-color="#949dfe"/><stop offset=".48" stop-color="#656bca"/>
+    <stop offset=".5" stop-color="#35387e"/><stop offset="1" stop-color="#161e57"/></linearGradient>
+    <radialGradient id="aura"><stop stop-color="#827bff" stop-opacity=".9"/><stop offset="1" stop-color="#6652ff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="245" cy="118" rx="215" ry="148" fill="url(#aura)"/>
+    {''.join(traces)}
+    <g transform="translate(245 130) scale(1 .67) rotate(38)">
+    <rect x="-100" y="-100" width="200" height="200" rx="16" fill="#191754" stroke="#7e78ef"/>
+    <rect x="-94" y="-94" width="188" height="188" rx="11" fill="#141943" stroke="#aaa9ff"/>
+    {pins}</g>
+    <g transform="translate(245 110) scale(1 .67) rotate(38)">
+    <rect x="-87" y="-87" width="174" height="174" rx="9" fill="url(#base)" stroke="#a9b4ff"/>
+    <g transform="translate(-6 -8)">
+    <rect x="-87" y="-87" width="174" height="174" rx="9" fill="#414496" stroke="#d7daff" stroke-width="2"/>
+    {tracks}
+    <rect x="-67" y="-67" width="134" height="134" rx="11" fill="url(#base)" stroke="#282766" stroke-width="3"/>
+    <rect x="-74" y="-76" width="134" height="134" rx="11" fill="url(#metal)" stroke="#fff" stroke-width="2"/>
+    <rect x="-66" y="-68" width="118" height="118" rx="7" fill="none" stroke="#8087c8"/>
+    <path d="M-55 -57h12l-12 12Z" fill="#656a9d"/>
+    <text x="-7" y="0" text-anchor="middle" font-size="33" font-weight="bold" font-family="Arial" fill="#464e88">CPU</text>
+    <path d="M-34 12h54m-44 6h34" stroke="#727aaa" stroke-width="2"/>
+    </g></g></svg>"""
+
+
+def uri(svg):
+    return "data:image/svg+xml;base64," + b64encode(svg.encode()).decode()

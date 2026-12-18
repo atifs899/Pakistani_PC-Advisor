@@ -1,0 +1,131 @@
+from html import escape
+
+import streamlit as st
+
+from ui.art import LOGO, chip, uri
+from ui.catalog import CATEGORIES, STORES, difference, offer_link, price, snapshot
+
+
+def header(advisor):
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.html(f'<div class="brand"><img alt="" src="{uri(LOGO)}"><div>PC Search <span>Adviser</span></div></div>')
+        stores = len({r["store"] for r in advisor.listings})
+        st.html(f'<div class="fresh">{stores} stores &nbsp; · &nbsp; Snapshot {snapshot(advisor.listings)}</div>')
+        with st.popover("How it works", icon=":material/help_outline:"):
+            st.write("Select a model and an optional budget in Pakistani rupees. Compare prices to apply both.")
+            st.write("Estimates are based on a fitted model. The CPU model missed by about Rs. 14,602 on average in family validation.")
+            st.write("Listings may include used parts. Prices exclude delivery and payment fees. Confirm price, stock and condition before buying.")
+            st.write("Hide a listing with × to show the next cheapest offer. This affects only your session.")
+
+
+def controls(key, advisor):
+    category = CATEGORIES[key]
+    names = sorted(advisor.names)
+    if not names:
+        st.warning("No models in this snapshot.")
+        st.stop()
+    initial = category.default if category.default in names else names[0]
+    state_key = f"query_{key}"
+    if state_key not in st.session_state or st.session_state[state_key][0] not in names:
+        st.session_state[state_key] = (initial, None)
+    selected, limit = st.session_state[state_key]
+    with st.container(key="controls"):
+        with st.container(horizontal=True, key="kinds"):
+            for code, option in CATEGORIES.items():
+                if st.button(option.label, icon=f":material/{option.icon}:",
+                             type="primary" if code == key else "secondary",
+                             disabled=option.loader is None, key=f"category_{code}",
+                             help="Coming soon" if option.loader is None else None):
+                    if code != key:
+                        st.session_state.category = code
+                        st.rerun()
+        with st.form(f"search_{key}", border=False):
+            left, mid, right = st.columns([5, 3, 2], vertical_alignment="bottom")
+            name = left.selectbox(f"{category.label} model", names, index=names.index(selected),
+                                  key=f"selection_{key}")
+            budget = mid.number_input("Budget (PKR)", min_value=1, step=1000, value=limit,
+                                      placeholder="No limit", key=f"budget_{key}")
+            if right.form_submit_button("Compare prices", icon=":material/search:", type="primary",
+                                        width="stretch"):
+                st.session_state[state_key] = (name, budget)
+    return st.session_state[state_key]
+
+
+def hero(key, advisor, result):
+    category = CATEGORIES[key]
+    details = " &nbsp; · &nbsp; ".join(map(escape, category.details(advisor, result)))
+    best = result["exact"][0] if result["exact"] else None
+    delta = best["below_estimate_pkr"] if best else None
+    label = "Above estimate" if delta is not None and delta < 0 else "Below estimate"
+    if delta == 0:
+        label = "At estimate"
+    gap = price(abs(delta)) if delta is not None else "—"
+    image = f'<img alt="" src="{uri(chip())}">' if key == "cpu" else ""
+    st.html(f"""<div class="hero">{image}
+        <div class="eyebrow">{category.label} PRICE OVERVIEW</div>
+        <h1>{escape(result["model"])}</h1><div class="details">{details}</div>
+        <div class="metrics">
+        <div><small>Estimated price</small><b>{price(result["predicted_pkr"])}</b></div>
+        <div><small>Lowest offer</small><b class="mint">{price(best["price_pkr"]) if best else '—'}</b></div>
+        <div><small>{label}</small><b>{gap}</b></div></div></div>""")
+
+
+def offer(row, section, hidden):
+    store = STORES.get(row["store"], row["store"])
+    exact = section == "exact"
+    title = store if exact else row["model"]
+    subtitle = " · ".join(([store] if not exact else []) + [
+        row["packaging"].title() if row["packaging"] != "unknown" else "Packaging unknown",
+        "Condition unknown" if row["condition"] == "unknown" else row["condition"].title()])
+    stock = row["availability"] == "in_stock"
+    if exact:
+        note = difference(row["below_estimate_pkr"])
+    elif section == "similar":
+        note = f'{row["performance_change_pct"]:+.1f}% performance'
+    else:
+        note = f'{row["score_per_1000_pkr"]:.2f} pts / Rs. 1,000'
+    tag = f'{section}_{row["rank"]}'
+    with st.container(key=f"offer_{tag}"):
+        shop, status, amount, action, hide = st.columns([4, 1.8, 2.5, 1.85, .5], vertical_alignment="center")
+        shop.html(f"""<div class="shop"><div class="avatar">{escape(store[:1])}</div>
+          <div><b>{escape(title)}</b><div class="sub">{escape(subtitle)}</div></div></div>""")
+        status.html('<span class="stock">In stock</span>' if stock else '<span class="stock check">Verify stock</span>')
+        amount.html(f'<div class="amount">{price(row["price_pkr"])}</div><div class="sub">{note}</div>')
+        url = offer_link(row["product_url"])
+        if url:
+            action.link_button("View offer", url, icon=":material/north_east:", icon_position="right",
+                               width="stretch", key=f"link_{tag}")
+        if hide.button("", icon=":material/close:", type="tertiary", key=f"hide_{tag}",
+                       help="Hide this offer and show the next available listing"):
+            hidden.add(row["product_url"])
+            st.rerun()
+        flags = set(row["flags"].split("|"))
+        if flags & {"url_model_conflict", "check_price", "price_gap", "check_packaging"}:
+            st.caption("Check the model on the retailer page. Its URL names a different CPU."
+                       if "url_model_conflict" in flags else "Verify this listing's price and packaging with the store.")
+
+
+def results(key, result, hidden):
+    if hidden and st.button(f"Restore hidden offers ({len(hidden)})", icon=":material/undo:"):
+        hidden.clear()
+        st.rerun()
+    labels = ["Store offers", f"Similar {CATEGORIES[key].label}s", "Best value"]
+    for section, tab in zip(("exact", "similar", "value"), st.tabs(labels, key="results")):
+        with tab:
+            if section != "exact":
+                if not result.get(CATEGORIES[key].score_field):
+                    st.info("No comparable benchmark data for this model.")
+                    continue
+                if section == "similar":
+                    st.caption("Within 10% of the selected score, closest first. " + CATEGORIES[key].guidance)
+                else:
+                    cap = result["value_cap_pkr"]
+                    if not cap:
+                        st.info("Enter a budget to compare value.")
+                        continue
+                    st.caption(f"Highest performance per Rs. 1,000 up to {price(cap)}, with at least 90% of the selected score. " + CATEGORIES[key].guidance)
+            if not result[section]:
+                st.info("No matching offers. Try a higher budget or restore hidden offers."
+                        if result["budget_pkr"] or hidden else "No eligible offers in this snapshot.")
+            for row in result[section]:
+                offer(row, section, hidden)

@@ -1,0 +1,39 @@
+"""Run with python -m streamlit run app.py."""
+from pathlib import Path
+
+import streamlit as st
+
+from ui.catalog import CATEGORIES
+from ui.views import controls, header, hero, results
+
+st.set_page_config(page_title="PC Search Adviser", page_icon=":material/memory:", layout="wide")
+st.html(Path(__file__).parent / "ui/styles.css")
+
+
+@st.cache_resource(show_spinner=False)
+def load_advisor(category, revision):
+    return CATEGORIES[category].loader()
+
+
+def main():
+    key = st.session_state.setdefault("category", "cpu")
+    sources = CATEGORIES[key].sources
+    revision = tuple(p.stat().st_mtime_ns if p.exists() else None for p in sources)
+    try:
+        advisor = load_advisor(key, revision)
+        header(advisor)
+        name, budget = controls(key, advisor)
+        hidden = st.session_state.setdefault(f"hidden_{key}", set())
+        result = advisor.recommend(name, budget=budget, unavailable=hidden)
+    except FileNotFoundError:
+        st.error("No audited offers found. Run the collection and audit steps in README.md.")
+        return
+    except ValueError as exc:
+        st.error(str(exc))
+        return
+    hero(key, advisor, result)
+    results(key, result, hidden)
+    st.caption("Prices in PKR from saved listings. Check stock, model and condition with the retailer.")
+
+
+main()
