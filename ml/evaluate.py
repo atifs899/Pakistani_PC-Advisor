@@ -27,6 +27,7 @@ def evaluate(component, rows):
             pred = cross_val_predict(estimator, data, prices, cv=splits)
             metrics[name][key] = {
                 "mae": mean_absolute_error(prices, pred),
+                "mape_pct": float(np.mean(np.abs((prices - pred) / prices)) * 100),
                 "rmse": root_mean_squared_error(prices, pred),
                 "r2": r2_score(prices, pred),
             }

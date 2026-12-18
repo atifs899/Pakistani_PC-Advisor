@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
-from sklearn.compose import ColumnTransformer
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -17,6 +17,7 @@ class Component:
     load_rows: Callable
     normalize: Callable
     family: Callable
+    log_candidates: bool = False
 
     def matrix(self, rows):
         values = []
@@ -40,8 +41,13 @@ def candidates(component):
             columns.append(("categories", encoder, categories))
         return make_pipeline(ColumnTransformer(columns), regressor)
 
-    return {
+    models = {
         "simple": pipeline(LinearRegression(), simple=True),
         "multiple": pipeline(LinearRegression()),
         "ridge": pipeline(Ridge(alpha=1.0)),
     }
+    if component.log_candidates:
+        for key in ("multiple", "ridge"):
+            models["log_" + key] = TransformedTargetRegressor(
+                regressor=models[key], func=np.log, inverse_func=np.exp)
+    return models
