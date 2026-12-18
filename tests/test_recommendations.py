@@ -33,3 +33,32 @@ def test_missing_prediction_keeps_exact_matches():
     assert result["exact"][0]["below_estimate_pkr"] is None
     with pytest.raises(ValueError):
         CpuAdvisor([listing(20000)], missing).recommend(CPU + "X")
+
+
+def spec(name, score, socket="AM4", version="4.5.0", runs=10):
+    return dict(model=name, blender_score=score, socket=socket, blender_version=version, runs=runs)
+
+
+def test_value_and_similarity_are_distinct_and_respect_budget():
+    catalog = [spec(CPU, 100), spec("a", 90), spec("b", 110), spec("c", 150),
+               spec("d", 99, "AM5"), spec("e", 100, version="4.4.0"),
+               spec("f", 89), spec("g", 100, runs=1)]
+    rows = [listing(30000), listing(17000, "a"), listing(18000, "a"),
+            listing(21000, "b"), listing(25000, "c")]
+    rows += [listing(1000, key) for key in "defg"]
+    advisor = CpuAdvisor(rows, lambda cpu: 26000, catalog)
+    result = advisor.recommend(CPU)
+    assert [x["model"] for x in result["similar"]] == ["a", "b"]
+    assert [x["model"] for x in result["value"]] == ["c", "a", "b"]
+    assert result["value"][0]["score_per_1000_pkr"] == 6
+    assert result["exact"][0]["price_pkr"] == 30000
+    result = advisor.recommend(CPU, budget=21000, unavailable=[rows[1]["product_url"]])
+    assert not result["exact"]
+    assert [x["price_pkr"] for x in result["value"]] == [21000, 18000]
+    assert not advisor.recommend(CPU, budget=16000)["similar"]
+
+
+def test_missing_benchmark_never_implies_similar_performance():
+    result = CpuAdvisor([listing(32000), listing(20000, "a")], lambda cpu: 35000,
+                        [spec(CPU, ""), spec("a", 100)]).recommend(CPU)
+    assert result["exact"] and not result["value"] and not result["similar"]
