@@ -1,13 +1,14 @@
-"""CPU recommendations from audited retailer offers and local model estimates."""
+"""Component recommendations from audited retailer offers and local model estimates."""
 from collections import defaultdict
 
 from ml.predict import UnknownModel, load_predictor
 from preprocessing.audit_cpu import model
+from preprocessing.gpu import gpu_model
 from preprocessing.training import PROCESSED, read
 from recommendation.cpu import top_three
 
 
-class CpuAdvisor:
+class Advisor:
     def __init__(self, listings, predict, coverage=()):
         self.listings = listings
         self.predict = predict
@@ -16,18 +17,17 @@ class CpuAdvisor:
 
     @classmethod
     def load(cls):
-        coverage = PROCESSED / "cpu_coverage.csv"
+        coverage = PROCESSED / f"{cls.component}_coverage.csv"
         try:
-            predict = load_predictor("cpu")
+            predict = load_predictor(cls.component)
         except FileNotFoundError:
             predict = None
-        return cls(read(PROCESSED / "cpu_audit.csv"), predict,
+        return cls(read(PROCESSED / f"{cls.component}_audit.csv"), predict,
                    read(coverage) if coverage.exists() else ())
 
-    def _score(self, cpu, reference):
-        row = self.specs.get(cpu, {})
-        if (not reference.get("socket") or not reference.get("blender_version")
-                or row.get("socket") != reference["socket"]
+    def _score(self, name, reference):
+        row = self.specs.get(name, {})
+        if (not self.compatible(row, reference) or not reference.get("blender_version")
                 or row.get("blender_version") != reference["blender_version"]
                 or int(row.get("runs") or 0) < 3):
             return None
@@ -35,9 +35,9 @@ class CpuAdvisor:
         return score if score > 0 else None
 
     def recommend(self, name, *, unavailable=(), budget=None):
-        cpu = model(name)
-        if cpu not in self.names:
-            raise ValueError(f"No exact CPU in the audited catalog for {name!r}")
+        selected = self.normalize(name)
+        if selected not in self.names:
+            raise ValueError(f"No exact {self.component.upper()} in the audited catalog for {name!r}")
         if budget is not None and (type(budget) is not int or budget <= 0):
             raise ValueError("Budget must be a positive whole number of PKR")
 
@@ -48,21 +48,21 @@ class CpuAdvisor:
                 groups[offer["model"]].append(dict(offer, price_pkr=price))
 
         try:
-            estimate = self.predict(cpu) if self.predict else None
+            estimate = self.predict(selected) if self.predict else None
         except UnknownModel:
             estimate = None
-        exact = groups[cpu]
+        exact = groups[selected]
         for offer in exact:
             offer["below_estimate_pkr"] = None if estimate is None else estimate - offer["price_pkr"]
-        reference = self.specs.get(cpu, {})
-        score = self._score(cpu, reference)
+        reference = self.specs.get(selected, {})
+        score = self._score(selected, reference)
         cap = budget or estimate or (exact[0]["price_pkr"] if exact else None)
         similar, value = [], []
         if score:
             for offer in exact:
                 offer["score_per_1000_pkr"] = score * 1000 / offer["price_pkr"]
             for other, offers in groups.items():
-                if other == cpu or not offers:
+                if other == selected or not offers:
                     continue
                 other_score = self._score(other, reference)
                 if not other_score or other_score * 100 < 90 * score:
@@ -79,9 +79,27 @@ class CpuAdvisor:
         def ranked(items, key):
             return [dict(row, rank=i) for i, row in enumerate(sorted(items, key=key)[:3], 1)]
 
-        return dict(model=cpu, predicted_pkr=estimate, budget_pkr=budget, exact=exact,
+        return dict(model=selected, predicted_pkr=estimate, budget_pkr=budget, exact=exact,
                     socket=reference.get("socket"), blender_score=score, value_cap_pkr=cap,
                     similar=ranked(similar, lambda r: (abs(r["performance_change_pct"]),
                                                        r["price_pkr"], r["model"])),
                     value=ranked(value, lambda r: (-r["score_per_1000_pkr"],
                                                    r["price_pkr"], r["model"])))
+
+
+class CpuAdvisor(Advisor):
+    component = "cpu"
+    normalize = staticmethod(model)
+
+    @staticmethod
+    def compatible(row, reference):
+        return bool(reference.get("socket")) and row.get("socket") == reference["socket"]
+
+
+class GpuAdvisor(Advisor):
+    component = "gpu"
+    normalize = staticmethod(gpu_model)
+
+    @staticmethod
+    def compatible(row, reference):
+        return int(row.get("vram_gb") or 0) >= int(reference.get("vram_gb") or 0) > 0

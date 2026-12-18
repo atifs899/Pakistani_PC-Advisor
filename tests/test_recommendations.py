@@ -4,7 +4,7 @@ import sys
 import pytest
 
 from ml.predict import UnknownModel
-from recommendation.engine import CpuAdvisor
+from recommendation.engine import CpuAdvisor, GpuAdvisor
 
 
 CPU = "AMD Ryzen 5 5600"
@@ -65,6 +65,19 @@ def test_missing_benchmark_never_implies_similar_performance():
     result = CpuAdvisor([listing(32000), listing(20000, "a")], lambda cpu: 35000,
                         [spec(CPU, ""), spec("a", 100)]).recommend(CPU)
     assert result["exact"] and not result["value"] and not result["similar"]
+
+
+def test_gpu_respects_capacity_and_suffixes():
+    names = ["RTX 5060 TI 16GB", "RTX 5060 TI 8GB", "RTX 4060 TI 16GB"]
+    rows = [listing(price, name) for price, name in zip([200000, 150000, 170000], names)]
+    specs = [dict(spec(name, 100), vram_gb=gb) for name, gb in zip(names, [16, 8, 16])]
+    advisor = GpuAdvisor(rows, lambda name: 190000, specs)
+    result = advisor.recommend("NVIDIA RTX 5060 Ti 16GB")
+    assert [r["price_pkr"] for r in result["exact"]] == [200000]
+    for key in ("similar", "value"):
+        assert [r["model"] for r in result[key]] == ["RTX 4060 TI 16GB"]
+    with pytest.raises(ValueError):
+        advisor.recommend("RTX 5060 Ti")
 
 
 def test_json_cli_with_budget_and_skipped_url(monkeypatch, capsys):
