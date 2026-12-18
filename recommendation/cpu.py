@@ -1,8 +1,9 @@
 """Rank CPU offers by displayed PKR price using the title-derived model."""
 
 import argparse
-import csv
+import json
 from collections import defaultdict
+
 
 
 def top_three(rows, unavailable=()):
@@ -30,24 +31,60 @@ def top_three(rows, unavailable=()):
                 break
 
 
-def main():
-    from preprocessing.audit_cpu import DATA, model
+def display(result):
+    estimate = result["predicted_pkr"]
+    price = f"PKR {estimate:,}" if estimate else "unavailable"
+    print(f'{result["model"]} | Estimated price {price} | Socket {result["socket"] or "unknown"}')
+    if result["budget_pkr"]:
+        print(f'Budget PKR {result["budget_pkr"]:,}')
+    print("Snapshot prices. Confirm stock, condition and checkout costs with the store.")
+    sections = [("exact", "Cheapest exact offers")]
+    if result["blender_score"]:
+        print("Blender rendering scores. Verify motherboard and BIOS support before buying.")
+        sections.append(("similar", "Similar alternatives (+/-10%)"))
+        if result["value_cap_pkr"]:
+            sections.append(("value", f'Best value alternatives up to PKR {result["value_cap_pkr"]:,}'))
+    else:
+        print("Insufficient comparable benchmark data for alternatives.")
+    for key, title in sections:
+        print(f"\n{title}")
+        if not result[key]:
+            print("No qualifying offers")
+        for item in result[key]:
+            print(f'{item["rank"]}. {item["model"]} | PKR {item["price_pkr"]:,} | {item["store"]}')
+            details = []
+            gap = item.get("below_estimate_pkr")
+            if gap is not None:
+                direction = "below" if gap > 0 else "above"
+                details.append(f"PKR {abs(gap):,} {direction} estimate" if gap else "At estimate")
+            if "performance_change_pct" in item:
+                details.append(f'{item["performance_change_pct"]:+.1f}% vs selected CPU')
+            if "score_per_1000_pkr" in item:
+                details.append(f'{item["score_per_1000_pkr"]:.2f} points per PKR 1,000')
+            if details:
+                print("   " + " | ".join(details))
+            print(f'   {item["availability"]} | condition {item["condition"]} | '
+                  f'packaging {item["packaging"]} | {item["observed_utc"]} {item["flags"]}')
+            print(f'   {item["product_url"]}')
 
-    parser = argparse.ArgumentParser(description="Show the cheapest exact CPU matches.")
+
+def main():
+    from recommendation.engine import CpuAdvisor
+
+    parser = argparse.ArgumentParser(description="Compare CPU prices and same-socket alternatives.")
     parser.add_argument("cpu", help='Example: "Ryzen 5 5600"')
     parser.add_argument("--skip", action="append", default=[], help="Unavailable product URL, repeatable")
+    parser.add_argument("--budget", type=int, help="Maximum price for every offer in PKR")
+    parser.add_argument("--json", action="store_true", help="Print machine-readable results")
     args = parser.parse_args()
-    cpu = model(args.cpu)
-    if not cpu:
-        parser.error("Include the CPU family and model number")
-    with (DATA / "processed" / "cpu_audit.csv").open(encoding="utf-8-sig", newline="") as file:
-        offers = [r for r in top_three(csv.DictReader(file), args.skip) if r["model"] == cpu]
-    if not offers:
-        print(f"No eligible offers for {cpu}")
-    for r in offers:
-        print(f'{r["rank"]}. {cpu} | PKR {int(r["price_pkr"]):,} | {r["store"]} | '
-              f'{r["availability"]} | condition {r["condition"]} | packaging {r["packaging"]} | '
-              f'{r["observed_utc"]} {r["flags"]}\n{r["product_url"]}')
+    try:
+        result = CpuAdvisor.load().recommend(args.cpu, budget=args.budget, unavailable=args.skip)
+    except (FileNotFoundError, ValueError) as exc:
+        parser.error(str(exc))
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        display(result)
 
 
 if __name__ == "__main__":

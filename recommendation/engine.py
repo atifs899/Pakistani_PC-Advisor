@@ -16,8 +16,13 @@ class CpuAdvisor:
 
     @classmethod
     def load(cls):
-        return cls(read(PROCESSED / "cpu_audit.csv"), load_predictor("cpu"),
-                   read(PROCESSED / "cpu_coverage.csv"))
+        coverage = PROCESSED / "cpu_coverage.csv"
+        try:
+            predict = load_predictor("cpu")
+        except FileNotFoundError:
+            predict = None
+        return cls(read(PROCESSED / "cpu_audit.csv"), predict,
+                   read(coverage) if coverage.exists() else ())
 
     def _score(self, cpu, reference):
         row = self.specs.get(cpu, {})
@@ -43,7 +48,7 @@ class CpuAdvisor:
                 groups[offer["model"]].append(dict(offer, price_pkr=price))
 
         try:
-            estimate = self.predict(cpu)
+            estimate = self.predict(cpu) if self.predict else None
         except UnknownModel:
             estimate = None
         exact = groups[cpu]

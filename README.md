@@ -31,6 +31,47 @@ to the recommendation command to replace an unavailable listing for that query.
 Repeat the option for multiple links. Refresh and rerun the audit to update
 saved rankings. Ties prefer confirmed stock, then store name and URL.
 
+## CPU recommendations
+
+After training, compare offers with the local model estimate. Use a budget
+to cap all results or pass repeated `--skip` URLs for unavailable listings.
+
+```powershell
+.\.venv\Scripts\python.exe -m recommendation.cpu "Ryzen 5 5600" --budget 34000
+.\.venv\Scripts\python.exe -m recommendation.cpu "Intel Core i5-12400F" --json
+```
+
+For an application, load the saved model and snapshot once per refresh.
+
+```python
+from recommendation.engine import CpuAdvisor
+
+advisor = CpuAdvisor.load()
+result = advisor.recommend("Ryzen 5 5600", budget=34000, unavailable=[])
+```
+
+- `exact` returns up to three cheapest distinct URLs. A positive
+  `below_estimate_pkr` means the listing costs less than the fitted estimate.
+  This difference is uncertain. Family validation MAE was about PKR 14,602.
+- `similar` ranks up to three other models within 10% of the selected
+  Blender score by absolute score difference, then price.
+- `value` ranks up to three other models with at least 90% of the selected
+  score by rendering points per PKR 1,000. Without a budget, this section
+  uses the predicted price as its cap, falling back to the cheapest exact
+  price. Similar and exact matches have no default cap.
+
+Each alternative uses its cheapest eligible offer. Both rankings require
+the same socket, same Blender release and at least three runs per CPU.
+Models may appear in both sections. Check BIOS support, motherboard limits
+and integrated graphics needs separately. Rendering results may differ
+from gaming performance. Offers include unknown stock, mixed packaging
+and used parts. Prices omit shipping and checkout charges.
+
+Missing model artifacts or unknown trained variants leave the estimate
+empty. Missing benchmark coverage leaves the alternative lists empty.
+Exact offers remain available from the audit. Refresh the snapshot and
+reload the advisor to pick up changed prices and availability.
+
 ## CPU benchmarks and training data
 
 Follow the [benchmark integration guide](docs/cpu-training.md) to generate

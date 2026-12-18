@@ -1,3 +1,6 @@
+import json
+import sys
+
 import pytest
 
 from ml.predict import UnknownModel
@@ -62,3 +65,16 @@ def test_missing_benchmark_never_implies_similar_performance():
     result = CpuAdvisor([listing(32000), listing(20000, "a")], lambda cpu: 35000,
                         [spec(CPU, ""), spec("a", 100)]).recommend(CPU)
     assert result["exact"] and not result["value"] and not result["similar"]
+
+
+def test_json_cli_with_budget_and_skipped_url(monkeypatch, capsys):
+    from recommendation.cpu import main
+
+    rows = [listing(i) for i in (32000, 33000, 35000)]
+    monkeypatch.setattr(CpuAdvisor, "load", lambda: CpuAdvisor(rows, None))
+    monkeypatch.setattr(sys, "argv", ["cpu", CPU, "--skip", rows[0]["product_url"],
+                                      "--budget", "34000", "--json"])
+    main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["predicted_pkr"] is None
+    assert [o["product_url"] for o in result["exact"]] == [rows[1]["product_url"]]
