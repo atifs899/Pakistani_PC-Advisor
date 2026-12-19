@@ -8,6 +8,14 @@ match the interface and physical format and compare capacity per rupee.
 See the [SSD setup and validation report](docs/ssd-model.md).
 See the [GPU report](docs/gpu-model.md) and [RAM setup and validation](docs/ram-model.md).
 
+## Plan a PC
+
+Open **PC builder**, choose a use and enter the total budget in PKR. Set aside
+an allowance for the motherboard, PSU, case, cooling and fees. The builder
+prices the CPU, desktop RAM and internal SSD, plus a dedicated GPU for gaming,
+video editing and 3D rendering. Programming and office builds use integrated
+graphics. See the [selection rules and compatibility limits](docs/pc-builder.md).
+
 ## Run the frontend
 
 After setup and the CPU audit, run this command from the repository root.
