@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from math import log2
 
 from recommendation.cpu import top_three
+from recommendation.motherboard import supports
 
 
 MEMORY = {"AM4": {"DDR4"}, "AM5": {"DDR5"}, "LGA1200": {"DDR4"},
@@ -57,6 +58,8 @@ def utility(kind, spec, usage):
         vram = int(spec["vram_gb"])
         if gpu and vram >= usage.min_vram:
             return gpu * (.7 * log2(score) + .3 * log2(vram))
+    elif kind == "motherboard" and spec["ddr"] in {"DDR4", "DDR5"}:
+        return 0
     elif kind == "ram":
         size = int(spec["capacity_gb"])
         if spec["form_factor"] == "DIMM" and size >= usage.min_ram and spec["modules"] in {"1", "2"}:
@@ -86,6 +89,7 @@ def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used
         raise ValueError("Enter a positive total budget and a smaller nonnegative reserve in whole PKR.")
     profile = USAGES[usage]
     kinds = ("cpu", "ram", "ssd", "gpu") if profile.min_vram else ("cpu", "ram", "ssd")
+    kinds += ("motherboard",)
     pools = {k: list(candidates(k, advisors[k], profile, hidden, allow_used)) for k in kinds}
     missing = [k.upper() for k, parts in pools.items() if not parts]
     if missing:
@@ -103,21 +107,26 @@ def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used
             best = score
 
     minimum, winner = None, None
+    boards = sorted(pools["motherboard"], key=lambda part: part.price)
     for cpu in pools["cpu"]:
+        # A board contributes its price and compatibility, without an artificial benchmark.
+        options = {ddr: next((b for b in boards if supports(b.specs, cpu.specs, ddr)), None)
+                   for ddr in MEMORY[cpu.specs["socket"]]}
         for ram in pools["ram"]:
-            if ram.specs["ddr"] not in MEMORY[cpu.specs["socket"]]:
+            board = options.get(ram.specs["ddr"])
+            if board is None:
                 continue
-            fixed = cpu.price + ram.price + reserve
+            fixed = cpu.price + board.price + ram.price + reserve
             minimum = min(minimum or fixed + costs[0], fixed + costs[0])
             index = bisect_right(costs, budget - fixed) - 1
             if index < 0:
                 continue
-            parts = (cpu, ram, *frontier[index])
+            parts = (cpu, board, ram, *frontier[index])
             rank = (sum(x.utility for x in parts), -sum(x.price for x in parts))
             if winner is None or rank > winner[0]:
                 winner = rank, parts
     if minimum is None:
-        raise ValueError("No desktop memory matches the available CPU sockets.")
+        raise ValueError("No eligible motherboard matches both CPU and desktop memory.")
     chosen = {p.kind: p for p in winner[1]} if winner else {}
     return dict(parts=chosen, subtotal=sum(p.price for p in chosen.values()), minimum=minimum,
                 budget=budget, reserve=reserve, usage=usage)

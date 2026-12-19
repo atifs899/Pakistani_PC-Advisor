@@ -6,7 +6,7 @@ from recommendation.build import recommend_build
 
 
 def catalog():
-    result = {k: SimpleNamespace(specs={}, listings=[]) for k in ("cpu", "gpu", "ram", "ssd")}
+    result = {k: SimpleNamespace(specs={}, listings=[]) for k in ("cpu", "gpu", "ram", "ssd", "motherboard")}
 
     def add(kind, model, price, condition="unknown", **spec):
         result[kind].specs[model] = dict(model=model, **spec)
@@ -14,6 +14,8 @@ def catalog():
                                           condition=condition, store="test", flags="",
                                           product_url=model + str(price), availability="in_stock"))
 
+    add("motherboard", "board", 10, socket="AM5", chipset="B650", ddr="DDR5")
+    add("motherboard", "wrong board", 1, socket="AM4", chipset="B450", ddr="DDR4")
     add("cpu", "AMD Ryzen 5 7600", 30, socket="AM5", blender_score=200, runs=4)
     add("cpu", "fast", 50, socket="AM5", blender_score=220, runs=4)
     add("ram", "wrong", 1, ddr="DDR4", form_factor="DIMM", capacity_gb=64, modules="2")
@@ -28,13 +30,14 @@ def catalog():
 
 def test_total_budget_includes_reserve_and_competing_upgrades():
     data = catalog()
-    result = recommend_build(data, 120, "Gaming", reserve=10)
-    assert result["subtotal"] == 110
+    result = recommend_build(data, 130, "Gaming", reserve=10)
+    assert result["subtotal"] == 120
+    assert result["parts"]["motherboard"].price == 10
     assert result["parts"]["gpu"].offer["model"] == "fast card"
     assert result["parts"]["ram"].offer["model"] == "kit"
-    assert result["minimum"] == 100
-    assert not recommend_build(data, 99, "Gaming", reserve=10)["parts"]
-    assert recommend_build(data, 100, "Gaming", reserve=10)["subtotal"] == 90
+    assert result["minimum"] == 110
+    assert not recommend_build(data, 109, "Gaming", reserve=10)["parts"]
+    assert recommend_build(data, 110, "Gaming", reserve=10)["subtotal"] == 100
 
 
 def test_recalculate_after_exclusions():
