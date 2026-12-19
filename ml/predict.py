@@ -6,6 +6,7 @@ import joblib
 import sklearn
 
 from ml.components import COMPONENTS
+from ml.ram_hybrid import supported
 from ml.train import MODELS
 
 
@@ -21,7 +22,11 @@ def load_predictor(component, folder=MODELS):
     if (meta["component"] != component or meta["sklearn"] != sklearn.__version__
             or tuple(meta["features"]) != spec.numeric + spec.categorical):
         raise ValueError("Incompatible model. Retrain with the current feature schema.")
+    brands = supported(bundle["catalog"]) if component == "ram_brand" else None
+
     def predict(name, *, features=None):
+        if brands is not None and name.partition(" | ")[0] not in brands:
+            raise UnknownModel("Insufficient RAM families for this brand")
         if features is None:
             features = bundle["catalog"].get(spec.normalize(name))
             if features is None:

@@ -11,12 +11,16 @@ def family(name):
     return " ".join(name.split()[:3])
 
 
-def load():
-    rows = read(PROCESSED / "ram_training.csv")
+def load(branded=False):
+    filename = "ram_brand_training.csv" if branded else "ram_training.csv"
+    rows = read(PROCESSED / filename)
     for row in rows:
-        specs = profile(row["model"])
+        name = row["configuration"] if branded else row["model"]
+        specs = profile(name)
+        if branded and (not row["brand"] or brand_key(name, row["brand"]) != row["model"]):
+            raise ValueError("Invalid brand or configuration")
         if (not specs or row["exclusion"] or int(row["stores"]) < 1
-                or any(str(value) != row[key] for key, value in specs.items())):
+                or any(str(value) != row[key] for key, value in specs.items() if key != "model") or specs["model"] != name):
             raise ValueError(f"Invalid RAM training record: {row['model']}")
         row["log_capacity"] = log2(specs["capacity_gb"])
         row["market_price_pkr"] = float(row["market_price_pkr"])
@@ -26,3 +30,20 @@ def load():
 RAM = Component("ram", ("capacity_gb", "log_capacity", "speed_mt"),
                 ("ddr", "form_factor", "modules", "latency"),
                 load, ram_model, family, log_candidates=True)
+
+
+def brand_key(name, brand):
+    return f"{brand} | {ram_model(name)}"
+
+
+def normalize_brand(key):
+    brand, _, name = key.partition(" | ")
+    return brand_key(name, brand)
+
+
+def brand_family(key):
+    return family(key.partition(" | ")[2])
+
+
+RAM_BRAND = Component("ram_brand", RAM.numeric, RAM.categorical + ("brand",),
+                      lambda: load(True), normalize_brand, brand_family, log_candidates=True)

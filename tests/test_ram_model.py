@@ -3,6 +3,17 @@ import pytest
 from ml.components import COMPONENTS
 from ml.components import ram
 from preprocessing.ram import profile
+from ml.ram_hybrid import supported
+
+
+def test_brand_support_counts_distinct_training_families():
+    names = ["Lexar | DDR4 8GB 3200 MT/s DIMM", "Lexar | DDR4 8GB 3200 MT/s SO-DIMM",
+             "Lexar | DDR4 16GB 3200 MT/s DIMM", "Lexar | DDR5 16GB 5600 MT/s DIMM"]
+    assert supported(names) == {"Lexar"}
+    assert not supported(names, "DDR5 16GB 5600")
+    spec = COMPONENTS["ram_brand"]
+    assert spec.family(names[0]) == spec.family(names[0].replace("Lexar", "Ease"))
+    assert spec.normalize(names[0]) == names[0]
 
 
 def test_ram_groups_and_features(monkeypatch):
