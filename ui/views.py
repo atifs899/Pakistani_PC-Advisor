@@ -73,6 +73,22 @@ def ssd_filters(advisor, selected):
     return names, selected
 
 
+def navigation(key):
+    with st.container(horizontal=True, key="kinds"):
+        for code, option in CATEGORIES.items():
+            if st.button(option.label, icon=f":material/{option.icon}:",
+                         type="primary" if code == key else "secondary",
+                         disabled=option.loader is None, key=f"category_{code}",
+                         help="Coming soon" if option.loader is None else None):
+                if code != key:
+                    st.session_state.category = code
+                    st.rerun()
+        if st.button("PC builder", icon=":material/desktop_windows:", key="category_build",
+                     type="primary" if key == "build" else "secondary") and key != "build":
+            st.session_state.category = "build"
+            st.rerun()
+
+
 def controls(key, advisor):
     category = CATEGORIES[key]
     names = sorted(advisor.names)
@@ -85,15 +101,7 @@ def controls(key, advisor):
         st.session_state[state_key] = (initial, None)
     selected, limit = st.session_state[state_key]
     with st.container(key="controls"):
-        with st.container(horizontal=True, key="kinds"):
-            for code, option in CATEGORIES.items():
-                if st.button(option.label, icon=f":material/{option.icon}:",
-                             type="primary" if code == key else "secondary",
-                             disabled=option.loader is None, key=f"category_{code}",
-                             help="Coming soon" if option.loader is None else None):
-                    if code != key:
-                        st.session_state.category = code
-                        st.rerun()
+        navigation(key)
         if key == "ram":
             names, selected = ram_filters(advisor, selected)
             if st.session_state.get("selection_ram") not in names:

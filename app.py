@@ -4,6 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 from ui.catalog import CATEGORIES
+from ui.builder import builder
 from ui.views import controls, header, hero, results
 
 st.set_page_config(page_title="PC Search Adviser", page_icon=":material/memory:", layout="wide")
@@ -15,12 +16,19 @@ def load_advisor(category, revision):
     return CATEGORIES[category].loader()
 
 
-def main():
-    key = st.session_state.setdefault("category", "cpu")
+def current_advisor(key):
     sources = CATEGORIES[key].sources
     revision = tuple(p.stat().st_mtime_ns if p.exists() else None for p in sources)
+    return load_advisor(key, revision)
+
+
+def main():
+    key = st.session_state.setdefault("category", "cpu")
     try:
-        advisor = load_advisor(key, revision)
+        if key == "build":
+            builder(current_advisor)
+            return
+        advisor = current_advisor(key)
         header(advisor)
         name, budget = controls(key, advisor)
         hidden = st.session_state.setdefault(f"hidden_{key}", set())

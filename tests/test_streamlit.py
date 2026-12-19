@@ -17,25 +17,29 @@ OTHER = "AMD Ryzen 5 5600X"
 @pytest.fixture
 def app(monkeypatch, tmp_path):
     def listing(name, amount):
-        return dict(model=name, price_pkr=str(amount), product_url=f"https://example.org/{amount}",
+        return dict(model=name, raw_product_name=name, price_pkr=str(amount), product_url=f"https://example.org/{amount}",
                     store="czone", availability="in_stock", status="candidate", flags="",
                     condition="unknown", packaging="tray", observed_utc="2026-12-16T07:00:00+00:00")
 
     offers = [listing(CPU, n) for n in (32000, 33000, 33500, 35000)]
     offers.append(listing(OTHER, 34000))
-    advisor = CpuAdvisor(offers, None)
+    advisor = CpuAdvisor(offers, None, [dict(model=CPU, socket="AM4", blender_score=150, runs=4),
+                                       dict(model=OTHER, socket="AM4", blender_score=160, runs=4)])
     source = tmp_path / "snapshot"
     source.touch()
     monkeypatch.setitem(CATEGORIES, "cpu", replace(CATEGORIES["cpu"], loader=lambda: advisor,
                                                  sources=(source,)))
     card = dict(listing("RTX 5060 TI 16GB", 225000), raw_product_name="MSI RTX 5060 Ti 16GB")
     del card["packaging"]
-    gpu = GpuAdvisor([card], lambda name: 220000)
+    gpu = GpuAdvisor([card], lambda name: 220000,
+                     [dict(model=card["model"], vram_gb=16, blender_score=3000, runs=5)])
     monkeypatch.setitem(CATEGORIES, "gpu", replace(CATEGORIES["gpu"], loader=lambda: gpu,
                                                  sources=(source,)))
     name = CATEGORIES["ram"].default
-    ram = RamAdvisor([dict(listing(name, 50000), raw_product_name=name, brand="Lexar")], lambda name: 51000,
-                     [profile(name)])
+    ddr4 = "DDR4 16GB 3200 MT/s DIMM (2x8GB)"
+    ram = RamAdvisor([dict(listing(name, 50000), brand="Lexar"),
+                      dict(listing(ddr4, 31000), brand="ADATA")], lambda name: 51000,
+                     [profile(name), profile(ddr4)])
     monkeypatch.setitem(CATEGORIES, "ram", replace(CATEGORIES["ram"], loader=lambda: ram,
                                                  sources=(source,)))
     drives = [CATEGORIES["ssd"].default] * 4 + ["Lexar NM620 1TB NVMe M.2 2280"]
@@ -106,6 +110,23 @@ def test_ssd_filters_hide_and_budget(app):
     app.number_input[0].set_value(30000)
     submit(app)
     assert not app.get("link_button")
+
+
+def test_combined_build_budget_and_replacement(app):
+    app.button(key="category_build").click().run()
+    assert not app.exception and not app.error
+    assert app.warning and not app.get("link_button")
+    app.number_input(key="build_budget").set_value(410000).run()
+    assert len(app.get("link_button")) == 4
+    app.button(key="replace_cpu").click().run()
+    assert app.session_state["build_hidden"]
+    app.button(key="restore_build").click().run()
+    assert not app.session_state["build_hidden"]
+    app.button(key="category_cpu").click().run()
+    app.button(key="category_build").click().run()
+    assert app.number_input(key="build_budget").value == 410000
+    app.number_input(key="build_reserve").set_value(410000).run()
+    assert app.error and not app.get("link_button")
 
 
 def test_switch_between_independent_catalogs(app):
