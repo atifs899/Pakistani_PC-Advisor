@@ -1,9 +1,11 @@
 # PC Search Adviser
 
-The Streamlit app compares Pakistani CPU, GPU and RAM listings, estimates market
+The Streamlit app compares Pakistani CPU, GPU, RAM and SSD listings, estimates market
 prices and recommends alternatives. CPU alternatives share a socket. GPU
 alternatives have at least the selected VRAM. RAM comparisons use advertised transfer rates
-within a matching generation, capacity, form factor and module count. SSD is disabled.
+within a matching generation, capacity, form factor and module count. SSD alternatives
+match the interface and physical format and compare capacity per rupee.
+See the [SSD setup and validation report](docs/ssd-model.md).
 See the [GPU report](docs/gpu-model.md) and [RAM setup and validation](docs/ram-model.md).
 
 ## Run the frontend
@@ -14,7 +16,7 @@ After setup and the CPU audit, run this command from the repository root.
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
 ```
 
-Open [PC Search Adviser](http://127.0.0.1:8502) on the same PC. Select a CPU, GPU or RAM configuration,
+Open [PC Search Adviser](http://127.0.0.1:8502) on the same PC. Select a CPU, GPU, RAM configuration or internal SSD,
 optionally enter a maximum price in PKR, and click **Compare prices**.
 The × button hides an offer across the session. Use **Restore hidden offers**
 to clear those choices. Store links open retailer pages. No purchases are made
