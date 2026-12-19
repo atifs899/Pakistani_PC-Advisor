@@ -3,6 +3,7 @@ from collections import defaultdict
 import re
 from statistics import median
 
+from preprocessing.ram_brands import identity
 from preprocessing.listings import audit_latest, write_tables
 from scrapers.ram import RAM_CATALOGS
 
@@ -91,6 +92,20 @@ def integrate(rows):
                    exclusion="" if prices else "no_eligible_price")
 
 
+def by_brand(rows):
+    brands = defaultdict(list)
+    for row in rows:
+        if row["brand"]:
+            brands[row["brand"]].append(row)
+    for brand, listings in sorted(brands.items()):
+        for record in integrate(listings):
+            yield dict(record, brand=brand, configuration=record["model"],
+                       model=f'{brand} | {record["model"]}')
+
+
 if __name__ == "__main__":
     audit = audit_latest("ram", RAM_CATALOGS, ram_model, conflicting_specs)
+    for row in audit:
+        row["brand"], row["series"] = identity(row["raw_product_name"])
     write_tables("ram", audit, list(integrate(audit)))
+    write_tables("ram_brand", audit, list(by_brand(audit)), include_audit=False)

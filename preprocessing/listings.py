@@ -48,10 +48,12 @@ def audit_latest(component, catalogs, normalize, conflict=None):
     return audit
 
 
-def write_tables(component, audit, coverage):
+def write_tables(component, audit, coverage, *, include_audit=True):
     PROCESSED.mkdir(parents=True, exist_ok=True)
     training = [r for r in coverage if not r["exclusion"]]
     for name, records in (("audit", audit), ("coverage", coverage), ("training", training)):
+        if name == "audit" and not include_audit:
+            continue
         if not records:
             raise ValueError(f"Empty {component} {name}")
         with (PROCESSED / f"{component}_{name}.csv").open("w", encoding="utf-8-sig", newline="") as out:
