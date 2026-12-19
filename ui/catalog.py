@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from urllib.parse import urlsplit
 
+from recommendation.ssd import SsdAdvisor
 from recommendation.engine import CpuAdvisor, GpuAdvisor, RamAdvisor
 from preprocessing.training import PROCESSED
 from ml.train import MODELS
@@ -38,6 +39,14 @@ def ram_details(advisor, result):
     return parts
 
 
+def ssd_details(advisor, result):
+    spec = advisor.specs.get(result["model"], {})
+    details = [spec.get("interface", ""), spec.get("form_factor", "")]
+    if spec.get("generation") not in ("unknown", "", None):
+        details.append("PCIe Gen " + str(spec["generation"]))
+    return details
+
+
 @dataclass(frozen=True)
 class Category:
     label: str
@@ -67,7 +76,12 @@ CATEGORIES = {
                     "Transfer rate alone cannot predict application performance.",
                     (PROCESSED / "ram_audit.csv", PROCESSED / "ram_coverage.csv",
                      MODELS / "ram_model.joblib", MODELS / "ram_brand_model.joblib"), score_field="speed_mt"),
-    "ssd": Category("SSD", "storage"),
+    "ssd": Category("SSD", "storage", SsdAdvisor.load, "Samsung 990 PRO 1TB NVMe M.2 2280",
+                    ssd_details, "Same interface and physical format. Check slot support, heatsink "
+                    "clearance and warranty. Capacity does not measure read or write speed.",
+                    (PROCESSED / "ssd_audit.csv", PROCESSED / "ssd_coverage.csv",
+                     MODELS / "ssd_model.joblib", MODELS / "ssd_brand_model.joblib",
+                     MODELS / "ssd_series_model.joblib"), score_field="capacity_gb"),
 }
 
 STORES = {"czone": "Czone", "buyerspk": "BuyersPK", "junaidtech": "JunaidTech",

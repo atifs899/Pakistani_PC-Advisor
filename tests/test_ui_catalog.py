@@ -2,7 +2,7 @@ from ui.catalog import CATEGORIES, difference, offer_link, price, snapshot
 
 
 def test_active_categories():
-    assert [k for k, c in CATEGORIES.items() if c.loader] == ["cpu", "gpu", "ram"]
+    assert [k for k, c in CATEGORIES.items() if c.loader] == ["cpu", "gpu", "ram", "ssd"]
     assert all(c.details and c.sources for c in CATEGORIES.values() if c.loader)
 
 

@@ -6,6 +6,8 @@ from streamlit.testing.v1 import AppTest
 
 from recommendation.engine import CpuAdvisor, GpuAdvisor, RamAdvisor
 from preprocessing.ram import profile
+from recommendation.ssd import SsdAdvisor
+from preprocessing.ssd import parse
 from ui.catalog import CATEGORIES
 
 CPU = "AMD Ryzen 5 5600"
@@ -36,6 +38,11 @@ def app(monkeypatch, tmp_path):
                      [profile(name)])
     monkeypatch.setitem(CATEGORIES, "ram", replace(CATEGORIES["ram"], loader=lambda: ram,
                                                  sources=(source,)))
+    drives = [CATEGORIES["ssd"].default] * 4 + ["Lexar NM620 1TB NVMe M.2 2280"]
+    items = [dict(listing(n, 40000 + i), raw_product_name=n) for i, n in enumerate(drives)]
+    ssd = SsdAdvisor(items, lambda name: 45000, [dict(parse(n), model=n) for n in drives])
+    monkeypatch.setitem(CATEGORIES, "ssd", replace(CATEGORIES["ssd"], loader=lambda: ssd,
+                                                 sources=(source,)))
     return AppTest.from_file(str(Path(__file__).parents[1] / "app.py"), default_timeout=20).run()
 
 
@@ -47,7 +54,7 @@ def submit(app):
 def test_unavailable_estimate_and_model_switch(app):
     assert not app.exception
     assert [t.label for t in app.tabs] == ["Store offers", "Similar CPUs", "Best value"]
-    assert app.button(key="category_ssd").disabled
+    assert not app.button(key="category_ssd").disabled
     assert len(app.get("link_button")) == 3
     app.selectbox[0].select(OTHER)
     submit(app)
@@ -81,6 +88,22 @@ def test_memory_configuration(app):
     assert app.tabs[1].label == "Similar RAM"
     assert len(app.get("link_button")) == 1
     app.number_input[0].set_value(45000)
+    submit(app)
+    assert not app.get("link_button")
+
+
+def test_ssd_filters_hide_and_budget(app):
+    app.button(key="category_ssd").click().run()
+    assert not app.exception
+    assert app.tabs[1].label == "Similar SSDs"
+    app.button(key="hide_exact_1").click().run()
+    assert app.button(key="hide_exact_3")
+    app.selectbox(key="ssd_filter_brand").select("Samsung").run()
+    app.selectbox(key="ssd_filter_series").select("990 PRO").run()
+    app.selectbox(key="ssd_filter_brand").select("Lexar").run()
+    assert app.selectbox(key="ssd_filter_series").value == "All Series"
+    assert app.selectbox(key="selection_ssd").value.startswith("Lexar NM620")
+    app.number_input[0].set_value(30000)
     submit(app)
     assert not app.get("link_button")
 

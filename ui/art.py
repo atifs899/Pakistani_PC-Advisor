@@ -93,5 +93,20 @@ def memory():
     <g fill="#101533" stroke="#8589eb">{chips}</g></g></svg>"""
 
 
+def drive():
+    pads = "".join(f'<path d="M151 {y}h22"/>' for y in range(-31, 34, 4) if y != 21)
+    chips = "".join(f'<rect x="{x}" y="-31" width="56" height="62" rx="4"/>'
+                    for x in (-128, -62, 4))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 220">
+    <g transform="translate(225 110) rotate(-17)">
+    <rect x="-165" y="-44" width="324" height="88" rx="9" fill="#292966" stroke="#aaa6ff"/>
+    <circle cx="-148" cy="0" r="8" fill="#161634" stroke="#f6c87e" stroke-width="4"/>
+    <g stroke="#f6c87e" stroke-width="3">{pads}</g>
+    <g fill="#11152e" stroke="#807bf3">{chips}</g>
+    <path d="M-126 -37H45l10 -1h40" stroke="#68ffe3" stroke-width="3"/>
+    <rect x="81" y="-22" width="45" height="45" rx="4" fill="#5458bc" stroke="#aaa6ff"/>
+    <path d="M91 -8h24M91 0h24M91 8h15" stroke="#a7f5ea" stroke-width="3"/></g></svg>"""
+
+
 def uri(svg):
     return "data:image/svg+xml;base64," + b64encode(svg.encode()).decode()
