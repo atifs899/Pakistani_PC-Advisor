@@ -1,6 +1,6 @@
 # PC Search Adviser
 
-The Streamlit app compares Pakistani CPU, GPU, RAM and SSD listings, estimates market
+The Streamlit app compares Pakistani CPU, GPU, RAM, motherboard and SSD listings, estimates market
 prices and recommends alternatives. CPU alternatives share a socket. GPU
 alternatives have at least the selected VRAM. RAM comparisons use advertised transfer rates
 within a matching generation, capacity, form factor and module count. SSD alternatives
@@ -8,11 +8,13 @@ match the interface and physical format and compare capacity per rupee.
 See the [SSD setup and validation report](docs/ssd-model.md).
 See the [GPU report](docs/gpu-model.md) and [RAM setup and validation](docs/ram-model.md).
 
+See [motherboard setup and validation](docs/motherboard.md) for board search and builder data.
+
 ## Plan a PC
 
 Open **PC builder**, choose a use and enter the total budget in PKR. Set aside
-an allowance for the motherboard, PSU, case, cooling and fees. The builder
-prices the CPU, desktop RAM and internal SSD, plus a dedicated GPU for gaming,
+an allowance for the PSU, case, cooling and fees. The builder
+prices the motherboard, CPU, desktop RAM and internal SSD, plus a dedicated GPU for gaming,
 video editing and 3D rendering. Programming and office builds use integrated
 graphics. See the [selection rules and compatibility limits](docs/pc-builder.md).
 
@@ -24,7 +26,7 @@ After setup and the CPU audit, run this command from the repository root.
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
 ```
 
-Open [PC Search Adviser](http://127.0.0.1:8502) on the same PC. Select a CPU, GPU, RAM configuration or internal SSD,
+Open [PC Search Adviser](http://127.0.0.1:8502) on the same PC. Select a motherboard, CPU, GPU, RAM configuration or internal SSD,
 optionally enter a maximum price in PKR, and click **Compare prices**.
 The × button hides an offer across the session. Use **Restore hidden offers**
 to clear those choices. Store links open retailer pages. No purchases are made

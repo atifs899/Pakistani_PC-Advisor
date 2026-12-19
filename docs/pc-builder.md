@@ -1,9 +1,8 @@
 # PC builder
 
-Open **PC builder** beside the four component searches. The controls recalculate
-automatically. The initial Rs. 300,000 budget and Rs. 75,000 allowance are
-editable examples. Set the allowance to your actual estimate for the board,
-PSU, case, cooler, fees and any other unpriced items. Use zero for a parts-only
+Open **PC builder** beside the five component searches. The controls recalculate
+automatically. The initial Rs. 300,000 budget and Rs. 50,000 allowance are
+editable examples. Set the allowance to your actual estimate for the PSU, case, cooler, fees and any other unpriced items. Use zero for a parts-only
 budget. The builder does not fetch prices for those items.
 
 Run the component pipelines described in the README before opening the builder.
@@ -12,7 +11,7 @@ Programming and office builds do not require the GPU catalog.
 
 ## Selection rules
 
-The planner selects one CPU, one desktop RAM listing and one internal SSD.
+The planner selects one CPU, one motherboard, one desktop RAM listing and one internal SSD.
 Gaming, editing and rendering also include one graphics card. It uses advertised
 prices in PKR. The component ML estimates do not count toward spending.
 
@@ -30,12 +29,14 @@ least three runs. Graphics utility combines 70% rendering score and 30% VRAM
 on the logarithmic scale. RAM and storage stop earning points at profile targets.
 Office CPU utility stops at 150 Blender points. This favors cheaper options on
 ties. Blender results are proxies and do not establish gaming FPS, compilation
-speed or video editing performance. SSD speed, memory latency, board price
-and power consumption do not enter the objective.
+speed or video editing performance. SSD speed, memory latency and power consumption do not enter the objective.
+The board price counts toward the budget. The board itself earns no performance points.
 
 The algorithm keeps the cheapest eligible listing per model, discards dominated
 GPU and SSD pairs, then considers every allowed CPU and RAM pairing with the
-best affordable remaining pair. It minimizes cost for equal utility. If no
+lowest-priced eligible board and best affordable remaining pair. Choose a
+specific motherboard to constrain the search to that model. Replacing its
+offer keeps the selected model. Switch back to Automatic to allow other boards. It minimizes cost for equal utility. If no
 combination fits, the displayed minimum includes the current allowance.
 
 Sold-out offers, exclusions, conflicting model links, flagged price discrepancies
@@ -52,7 +53,7 @@ generation on LGA1700 depending on the board. Verify the exact CPU support list,
 BIOS, DIMM slots, supported speeds and profiles before purchase. The storage
 options require either a 2.5-inch SATA connection or an M.2 2280 NVMe slot.
 Verify inferred drive formats. Dedicated graphics require separate clearance,
-PSU and connector checks. No particular board, PSU, cooler or chassis is validated.
+PSU and connector checks. Exact BIOS, connectors, PSU, cooler and chassis compatibility remain unverified.
 
 Reference specifications include [AMD AM4](https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-5000-series/amd-ryzen-5-5600.html),
 [AMD AM5](https://www.amd.com/en/products/processors/desktops/ryzen/7000-series/amd-ryzen-5-7600.html),
