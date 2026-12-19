@@ -24,7 +24,8 @@ def main():
         header(advisor)
         name, budget = controls(key, advisor)
         hidden = st.session_state.setdefault(f"hidden_{key}", set())
-        result = advisor.recommend(name, budget=budget, unavailable=hidden)
+        filters = {"brand": st.session_state.ram_brand} if key == "ram" else {}
+        result = advisor.recommend(name, budget=budget, unavailable=hidden, **filters)
     except FileNotFoundError:
         st.error("No audited offers found. Run the collection and audit steps in README.md.")
         for code, category in CATEGORIES.items():

@@ -13,10 +13,39 @@ def header(advisor):
         st.html(f'<div class="fresh">{stores} stores &nbsp; · &nbsp; Snapshot {snapshot(advisor.listings)}</div>')
         with st.popover("How it works", icon=":material/help_outline:"):
             st.write("Select a model and an optional budget in Pakistani rupees. Compare prices to apply both.")
-            st.write("Average errors on held-out families were Rs. 14,602 for CPUs, Rs. 45,885 for GPUs and Rs. 16,722 for RAM. "
+            st.write("Average errors on held-out families were Rs. 14,602 for CPUs, Rs. 45,885 for GPUs and Rs. 16,722 for general RAM estimates. "
+                     "Brand searches averaged Rs. 13,105 error on brand-specific prices. "
                      "The RTX 5090 error was about Rs. 910,000. Check retailer prices before buying.")
             st.write("Listings may include used parts. Prices exclude delivery and payment fees. Confirm price, stock and condition before buying.")
             st.write("Hide a listing with × to show the next cheapest offer. This affects only your session.")
+
+
+def ram_filters(advisor, selected):
+    columns = st.columns([1.4, 1, 1, 1, 1.25])
+    brands = ["All Brands"] + sorted({r["brand"] for r in advisor.listings
+                                      if r.get("brand") and r["model"]})
+    previous = st.session_state.get("ram_brand")
+    choice = columns[0].selectbox("Brand", brands, key="filter_brand",
+                                  index=brands.index(previous) if previous in brands else 0)
+    brand = None if choice == "All Brands" else choice
+    st.session_state.ram_brand = brand
+    names = sorted(advisor.configurations(brand))
+    fields = [("ddr", "Memory type", ""), ("capacity_gb", "Capacity", " GB"),
+              ("speed_mt", "Speed", " MT/s"), ("form_factor", "Form factor", "")]
+    for column, (field, label, unit) in zip(columns[1:], fields):
+        def value(name):
+            return str(advisor.specs.get(name, {}).get(field, "Unknown")) + unit
+
+        options = ["Any"] + sorted({value(n) for n in names}, key=lambda x: (len(x), x))
+        key = "filter_" + field
+        if st.session_state.get(key) not in options:
+            st.session_state[key] = "Any"
+        picked = column.selectbox(label, options, key=key)
+        if picked != "Any":
+            names = [n for n in names if value(n) == picked]
+    if selected not in names:
+        selected = names[0]
+    return names, selected
 
 
 def controls(key, advisor):
@@ -40,10 +69,15 @@ def controls(key, advisor):
                     if code != key:
                         st.session_state.category = code
                         st.rerun()
+        if key == "ram":
+            names, selected = ram_filters(advisor, selected)
+            if st.session_state.get("selection_ram") not in names:
+                st.session_state.selection_ram = selected
+            st.session_state[state_key] = (selected, limit)
         with st.form(f"search_{key}", border=False):
             left, mid, right = st.columns([5, 3, 2], vertical_alignment="bottom")
             label = "RAM configuration" if key == "ram" else f"{category.label} model"
-            name = left.selectbox(label, names, index=names.index(selected),
+            name = left.selectbox(label, names, index=names.index(selected) if key != "ram" else None,
                                   key=f"selection_{key}")
             budget = mid.number_input("Budget (PKR)", min_value=1, step=1000, value=limit,
                                       placeholder="No limit", key=f"budget_{key}")
@@ -63,13 +97,20 @@ def hero(key, advisor, result):
         label = "At estimate"
     gap = price(abs(delta)) if delta is not None else "—"
     heading = result["model"].split(" MT/s ")[0] + " MT/s" if key == "ram" else result["model"]
+    estimate_label = "Estimated price"
+    if key == "ram" and result["brand"]:
+        heading = result["brand"] + " · " + heading
+        if result["estimate_source"] == "brand":
+            estimate_label = "Brand estimate"
+        elif result["estimate_source"] == "general":
+            estimate_label = "General estimate"
     artwork = {"cpu": chip, "gpu": graphics_card, "ram": memory}.get(key)
     image = f'<img alt="" src="{uri(artwork())}">' if artwork else ""
     st.html(f"""<div class="hero">{image}
         <div class="eyebrow">{category.label} PRICE OVERVIEW</div>
         <h1>{escape(heading)}</h1><div class="details">{details}</div>
         <div class="metrics">
-        <div><small>Estimated price</small><b>{price(result["predicted_pkr"])}</b></div>
+        <div><small>{estimate_label}</small><b>{price(result["predicted_pkr"])}</b></div>
         <div><small>Lowest offer</small><b class="mint">{price(best["price_pkr"]) if best else '—'}</b></div>
         <div><small>{label}</small><b>{gap}</b></div></div></div>""")
 
@@ -78,6 +119,8 @@ def offer(row, section, hidden, key):
     store = STORES.get(row["store"], row["store"])
     exact = section == "exact"
     title = store if exact else row["model"]
+    if key == "ram" and row.get("brand"):
+        title = row["brand"] + " · " + title
     labels = [store] if not exact else []
     if "packaging" in row:
         labels.append(row["packaging"].title() if row["packaging"] != "unknown" else "Packaging unknown")
@@ -125,7 +168,11 @@ def results(key, result, hidden):
     if ram:
         if " Unspecified" in result["model"]:
             st.warning("These titles omit the form factor. Verify desktop DIMM or laptop SO-DIMM with the store.")
-        st.caption("Offers match listed specifications across brands. Check module count, slots, "
+        if result["brand"] and result["estimate_source"] == "general":
+            st.info("Limited brand data. The estimate uses matching specifications across all brands.")
+        if result["brand"]:
+            st.caption("Store offers match the selected brand. Similar RAM shows other brands. Best value includes all brands.")
+        st.caption("Check module count, slots, "
                    "motherboard support and XMP or EXPO requirements before buying.")
     metric = "transfer rate" if ram else "score"
     labels = ["Store offers", "Similar RAM" if ram else f"Similar {CATEGORIES[key].label}s", "Best value"]

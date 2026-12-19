@@ -66,7 +66,7 @@ CATEGORIES = {
                     "Same DDR generation, capacity, form factor and listed module count. "
                     "Transfer rate alone cannot predict application performance.",
                     (PROCESSED / "ram_audit.csv", PROCESSED / "ram_coverage.csv",
-                     MODELS / "ram_model.joblib"), score_field="speed_mt"),
+                     MODELS / "ram_model.joblib", MODELS / "ram_brand_model.joblib"), score_field="speed_mt"),
     "ssd": Category("SSD", "storage"),
 }
 

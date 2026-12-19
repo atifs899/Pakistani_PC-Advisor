@@ -32,7 +32,7 @@ def app(monkeypatch, tmp_path):
     monkeypatch.setitem(CATEGORIES, "gpu", replace(CATEGORIES["gpu"], loader=lambda: gpu,
                                                  sources=(source,)))
     name = CATEGORIES["ram"].default
-    ram = RamAdvisor([dict(listing(name, 50000), raw_product_name=name)], lambda name: 51000,
+    ram = RamAdvisor([dict(listing(name, 50000), raw_product_name=name, brand="Lexar")], lambda name: 51000,
                      [profile(name)])
     monkeypatch.setitem(CATEGORIES, "ram", replace(CATEGORIES["ram"], loader=lambda: ram,
                                                  sources=(source,)))
@@ -73,7 +73,11 @@ def test_budget_hide_restore_and_empty_results(app):
 def test_memory_configuration(app):
     app.button(key="category_ram").click().run()
     assert not app.exception
-    assert app.selectbox[0].value == CATEGORIES["ram"].default
+    assert app.selectbox(key="selection_ram").value == CATEGORIES["ram"].default
+    app.selectbox(key="filter_brand").select("Lexar").run()
+    assert not app.exception
+    assert any("Limited brand" in item.value for item in app.info)
+    assert app.selectbox(key="filter_capacity_gb").options == ["Any", "32 GB"]
     assert app.tabs[1].label == "Similar RAM"
     assert len(app.get("link_button")) == 1
     app.number_input[0].set_value(45000)
