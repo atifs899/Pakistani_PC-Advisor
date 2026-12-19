@@ -1,6 +1,7 @@
 """Component recommendations from audited retailer offers and local model estimates."""
 from collections import defaultdict
 
+from ml.components.ram import brand_key
 from ml.predict import UnknownModel, load_predictor
 from preprocessing.audit_cpu import model
 from preprocessing.gpu import gpu_model
@@ -44,17 +45,23 @@ class Advisor:
         if budget is not None and (type(budget) is not int or budget <= 0):
             raise ValueError("Budget must be a positive whole number of PKR")
 
+        return self._rank(selected, unavailable, budget)
+
+    def _rank(self, selected, unavailable, budget, brand=None):
         groups = defaultdict(list)
-        for offer in top_three(self.listings, unavailable):
+        listings = self.listings
+        if brand:
+            # Split before taking three so cheaper brands cannot displace exact matches.
+            listings = (dict(r, model=(r["model"], r.get("brand", ""))) for r in listings if r["model"])
+        for offer in top_three(listings, unavailable):
             price = int(offer["price_pkr"])
             if budget is None or price <= budget:
-                groups[offer["model"]].append(dict(offer, price_pkr=price))
+                key = offer["model"]
+                groups[key].append(dict(offer, model=key[0] if brand else key, price_pkr=price))
 
-        try:
-            estimate = self.predict(selected) if self.predict else None
-        except UnknownModel:
-            estimate = None
-        exact = groups[selected]
+        estimate, source = self._estimate(selected, brand)
+        target = (selected, brand) if brand else selected
+        exact = groups[target]
         for offer in exact:
             offer["below_estimate_pkr"] = None if estimate is None else estimate - offer["price_pkr"]
         reference = self.specs.get(selected, {})
@@ -65,16 +72,16 @@ class Advisor:
             for offer in exact:
                 offer["score_per_1000_pkr"] = score * 1000 / offer["price_pkr"]
             for other, offers in groups.items():
-                if other == selected or not offers:
+                if other == target or not offers:
                     continue
-                other_score = self._score(other, reference)
+                other_score = self._score(offers[0]["model"], reference)
                 if not other_score or other_score * 100 < 90 * score:
                     continue
                 best = offers[0]
                 item = dict(best, **{self.score_field: other_score},
                             performance_change_pct=100 * (other_score - score) / score,
                             score_per_1000_pkr=other_score * 1000 / best["price_pkr"])
-                if other_score * 100 <= 110 * score:
+                if other_score * 100 <= 110 * score and (not brand or other[1] and other[1] != brand):
                     similar.append(item)
                 if cap and best["price_pkr"] <= cap:
                     value.append(item)
@@ -82,12 +89,22 @@ class Advisor:
         def ranked(items, key):
             return [dict(row, rank=i) for i, row in enumerate(sorted(items, key=key)[:3], 1)]
 
-        return dict(model=selected, predicted_pkr=estimate, budget_pkr=budget, exact=exact,
+        return dict(model=selected, predicted_pkr=estimate, budget_pkr=budget,
+                    estimate_source=source, brand=brand, exact=exact,
                     socket=reference.get("socket"), **{self.score_field: score}, value_cap_pkr=cap,
                     similar=ranked(similar, lambda r: (abs(r["performance_change_pct"]),
                                                        r["price_pkr"], r["model"])),
                     value=ranked(value, lambda r: (-r["score_per_1000_pkr"],
                                                    r["price_pkr"], r["model"])))
+
+
+    def _estimate(self, selected, brand):
+        if self.predict:
+            try:
+                return self.predict(selected), "general"
+            except UnknownModel:
+                pass
+        return None, "unavailable"
 
 
 class CpuAdvisor(Advisor):
@@ -112,6 +129,38 @@ class RamAdvisor(Advisor):
     component = "ram"
     normalize = staticmethod(ram_model)
     score_field = "speed_mt"
+    brand_predict = None
+
+    @classmethod
+    def load(cls):
+        advisor = super().load()
+        try:
+            advisor.brand_predict = load_predictor("ram_brand")
+        except FileNotFoundError:
+            pass
+        return advisor
+
+    def configurations(self, brand=None):
+        return {r["model"] for r in self.listings if r["model"] and
+                (not brand or r.get("brand") == brand)}
+
+    def recommend(self, name, *, unavailable=(), budget=None, brand=None):
+        if not brand:
+            return super().recommend(name, unavailable=unavailable, budget=budget)
+        selected = self.normalize(name)
+        if selected not in self.configurations(brand):
+            raise ValueError("Unknown RAM brand and configuration combination")
+        if budget is not None and (type(budget) is not int or budget <= 0):
+            raise ValueError("Budget must be a positive whole number of PKR")
+        return self._rank(selected, unavailable, budget, brand)
+
+    def _estimate(self, selected, brand):
+        if brand and self.brand_predict:
+            try:
+                return self.brand_predict(brand_key(selected, brand)), "brand"
+            except UnknownModel:
+                pass
+        return super()._estimate(selected, brand)
 
     def _score(self, name, reference):
         row = self.specs.get(name, {})
