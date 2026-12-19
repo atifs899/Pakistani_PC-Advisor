@@ -23,7 +23,7 @@ def current_advisor(key):
 
 
 def main():
-    key = st.session_state.setdefault("category", "cpu")
+    key = st.session_state.setdefault("category", "build")
     try:
         if key == "build":
             builder(current_advisor)

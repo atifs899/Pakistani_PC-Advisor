@@ -79,6 +79,10 @@ def catalog_filters(advisor, selected, category):
 
 def navigation(key):
     with st.container(horizontal=True, key="kinds"):
+        if st.button("PC builder", icon=":material/desktop_windows:", key="category_build",
+                     type="primary" if key == "build" else "secondary") and key != "build":
+            st.session_state.category = "build"
+            st.rerun()
         for code, option in CATEGORIES.items():
             if st.button(option.label, icon=f":material/{option.icon}:",
                          type="primary" if code == key else "secondary",
@@ -87,10 +91,6 @@ def navigation(key):
                 if code != key:
                     st.session_state.category = code
                     st.rerun()
-        if st.button("PC builder", icon=":material/desktop_windows:", key="category_build",
-                     type="primary" if key == "build" else "secondary") and key != "build":
-            st.session_state.category = "build"
-            st.rerun()
 
 
 def controls(key, advisor):
@@ -104,8 +104,8 @@ def controls(key, advisor):
     if state_key not in st.session_state or st.session_state[state_key][0] not in names:
         st.session_state[state_key] = (initial, None)
     selected, limit = st.session_state[state_key]
+    navigation(key)
     with st.container(key="controls"):
-        navigation(key)
         if key == "ram":
             names, selected = ram_filters(advisor, selected)
             if st.session_state.get("selection_ram") not in names:

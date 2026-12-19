@@ -62,6 +62,7 @@ def submit(app):
 
 
 def test_unavailable_estimate_and_model_switch(app):
+    app.button(key="category_cpu").click().run()
     assert not app.exception
     assert [t.label for t in app.tabs] == ["Store offers", "Similar CPUs", "Best value"]
     assert not app.button(key="category_ssd").disabled
@@ -74,6 +75,7 @@ def test_unavailable_estimate_and_model_switch(app):
 
 
 def test_budget_hide_restore_and_empty_results(app):
+    app.button(key="category_cpu").click().run()
     app.number_input[0].set_value(33000)
     submit(app)
     assert len(app.get("link_button")) == 2
@@ -128,7 +130,8 @@ def test_board_search(app):
 
 
 def test_combined_build_budget_and_replacement(app):
-    app.button(key="category_build").click().run()
+    assert app.session_state["category"] == "build"
+    assert app.button[0].key == "category_build"
     assert not app.exception and not app.error
     assert app.warning and not app.get("link_button")
     app.number_input(key="build_budget").set_value(410000).run()
@@ -147,6 +150,7 @@ def test_combined_build_budget_and_replacement(app):
 
 
 def test_switch_between_independent_catalogs(app):
+    app.button(key="category_cpu").click().run()
     app.number_input[0].set_value(33000)
     submit(app)
     app.button(key="category_gpu").click().run()
