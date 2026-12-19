@@ -22,9 +22,19 @@ def load_predictor(component, folder=MODELS):
     if (meta["component"] != component or meta["sklearn"] != sklearn.__version__
             or tuple(meta["features"]) != spec.numeric + spec.categorical):
         raise ValueError("Incompatible model. Retrain with the current feature schema.")
+    if component in {"ssd_series", "ssd_brand"}:
+        from ml.ssd_hybrid import routes
+        from preprocessing.ssd import parse
+        supported_brands, supported_lines = routes(bundle["catalog"])
+
     brands = supported(bundle["catalog"]) if component == "ram_brand" else None
 
     def predict(name, *, features=None):
+        if component in {"ssd_series", "ssd_brand"}:
+            drive = parse(name)
+            if (not drive or (component == "ssd_series" and (drive["brand"], drive["series"]) not in supported_lines)
+                    or (component == "ssd_brand" and drive["brand"] not in supported_brands)):
+                raise UnknownModel("Insufficient SSD price history for this group")
         if brands is not None and name.partition(" | ")[0] not in brands:
             raise UnknownModel("Insufficient RAM families for this brand")
         if features is None:
