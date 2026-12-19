@@ -25,6 +25,11 @@ Generate coverage and train the model for alternatives and estimates. Data
 and model files are ignored by Git. On a fresh clone follow the steps below
 before launching. Rerun the app after refreshing files to load their new versions.
 
+For RAM, choose **All Brands** or filter by brand, memory type, capacity, speed
+and form factor. A **General estimate** uses prices across brands when the
+selected brand has limited data. Follow the [RAM rebuild steps](docs/ram-model.md)
+to generate both local models and the brand columns.
+
 ### Add another category
 
 In `ui/catalog.py`, supply the category's loader, default model, specification

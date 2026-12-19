@@ -11,6 +11,8 @@ file in place.
 .\.venv\Scripts\python.exe -m scrapers.ram all --pages 30
 .\.venv\Scripts\python.exe -m preprocessing.ram
 .\.venv\Scripts\python.exe -m ml.train ram
+.\.venv\Scripts\python.exe -m ml.train ram_brand
+.\.venv\Scripts\python.exe -m ml.ram_hybrid
 .\.venv\Scripts\python.exe -m ml.predict ram "DDR5 32GB 6000 MT/s DIMM (2x16GB) CL36"
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
 ```
@@ -18,7 +20,7 @@ file in place.
 The generated data and trained files stay local. See data/processed/ram_audit.csv
 for listing flags, ram_coverage.csv for exclusions and ram_training.csv for targets.
 The models directory contains the RAM joblib bundle, JSON metrics and per-fold
-predictions in ram_model_validation.csv. Refreshing retail prices changes results.
+predictions in ram_validation.csv. Refreshing retail prices changes results.
 
 ## 18 December 2026 snapshot
 
@@ -53,9 +55,47 @@ rate, generation, form factor, module count and CAS latency.
 Family holdout R² was 0.912. These cross-validation results informed model
 selection. Future prices and brand premiums may differ substantially.
 
+## Brand estimates and fallback
+
+The audit keeps the original title and adds brand and series. T-Force is grouped
+under TeamGroup and XPG retains its retail label. Unknown brands contribute only
+to the general model. Series is descriptive because many series have few examples.
+The snapshot has no Samsung RAM listings.
+
+The separate ram_brand_coverage.csv contains 217 brand and configuration pairs.
+ram_brand_training.csv has 148 eligible price targets across 17 brands. Each
+target uses the same store balancing as the general model, within one brand.
+The brand model adds a one-hot brand feature to the existing specification features.
+Keep ram_brand_model.joblib and ram_model.joblib together for the app.
+
+Both regressors selected log-target Ridge. The following comparison scores the same
+148 brand prices across the same 28 held-out families. The earlier 12.29% figure
+uses 109 pooled configuration targets and answers a different question.
+
+| Estimator | Mean absolute error | Mean absolute percentage error |
+| --- | ---: | ---: |
+| General | Rs. 14,445 | 12.12% |
+| Brand only | Rs. 13,352 | 11.36% |
+| Hybrid | Rs. 13,105 | 11.50% |
+
+The hybrid uses a brand estimate for a trained pair when the brand has at least
+three distinct training families. This minimum is a heuristic. During validation,
+support counts exclude the held-out family. The hybrid minimizes rupee error here.
+Model selection used these folds, so future errors can differ.
+
+Across the full catalog, 141 pairs have brand estimates, 29 use the general model
+and 47 have neither estimate. A missing brand artifact also triggers the general
+fallback. Rebuild both models from the same snapshot before comparing results.
+
 ## Shopping behavior
 
-Store offers show up to three URLs per specification across brands. Missing
+Select All Brands for pooled estimates or choose a brand to filter store offers
+before taking the cheapest three. The dependent memory type, capacity, speed
+and form factor filters narrow the configuration list. Similar RAM then shows
+other brands, including identical configurations. Best value considers all brands.
+
+
+Store offers show up to three URLs per selected configuration. Missing
 module counts and timings are grouped separately from known values. Check the
 original title before ordering. A missing form factor disables alternatives.
 With a known form factor, alternatives match generation, capacity, form factor
