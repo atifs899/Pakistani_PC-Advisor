@@ -7,6 +7,8 @@ from streamlit.testing.v1 import AppTest
 from recommendation.engine import CpuAdvisor, GpuAdvisor, RamAdvisor
 from preprocessing.ram import profile
 from recommendation.ssd import SsdAdvisor
+from recommendation.motherboard import BoardAdvisor
+from preprocessing.motherboard import parse as parse_board
 from preprocessing.ssd import parse
 from ui.catalog import CATEGORIES
 
@@ -42,6 +44,10 @@ def app(monkeypatch, tmp_path):
                      [profile(name), profile(ddr4)])
     monkeypatch.setitem(CATEGORIES, "ram", replace(CATEGORIES["ram"], loader=lambda: ram,
                                                  sources=(source,)))
+    board_name = CATEGORIES["motherboard"].default
+    board = BoardAdvisor([listing(board_name, 20000)], lambda n: 21000, [parse_board(board_name)])
+    monkeypatch.setitem(CATEGORIES, "motherboard", replace(CATEGORIES["motherboard"],
+                                                          loader=lambda: board, sources=(source,)))
     drives = [CATEGORIES["ssd"].default] * 4 + ["Lexar NM620 1TB NVMe M.2 2280"]
     items = [dict(listing(n, 40000 + i), raw_product_name=n) for i, n in enumerate(drives)]
     ssd = SsdAdvisor(items, lambda name: 45000, [dict(parse(n), model=n) for n in drives])
@@ -112,12 +118,23 @@ def test_ssd_filters_hide_and_budget(app):
     assert not app.get("link_button")
 
 
+def test_board_search(app):
+    app.button(key="category_motherboard").click().run()
+    assert not app.exception and not app.error
+    assert app.selectbox(key="selection_motherboard").value == CATEGORIES["motherboard"].default
+    assert app.tabs[1].label == "Same chipset"
+    app.selectbox(key="motherboard_filter_ddr").select("DDR4").run()
+    assert len(app.get("link_button")) == 1
+
+
 def test_combined_build_budget_and_replacement(app):
     app.button(key="category_build").click().run()
     assert not app.exception and not app.error
     assert app.warning and not app.get("link_button")
     app.number_input(key="build_budget").set_value(410000).run()
-    assert len(app.get("link_button")) == 4
+    assert len(app.get("link_button")) == 5
+    app.selectbox(key="build_board").select(CATEGORIES["motherboard"].default).run()
+    assert not app.error
     app.button(key="replace_cpu").click().run()
     assert app.session_state["build_hidden"]
     app.button(key="restore_build").click().run()

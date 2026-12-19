@@ -21,7 +21,7 @@ def part_card(part, hidden):
     detail = f"{store} · {stock} · {condition} · {snapshot([row])}"
     with st.container(key=f"offer_build_{kind}"):
         info, amount, link, change = st.columns([5, 2, 1.7, 1.5], vertical_alignment="center")
-        info.html(f"""<div class="shop"><div class="avatar">{kind.upper()}</div>
+        info.html(f"""<div class="shop"><div class="avatar">{"MB" if kind == "motherboard" else kind.upper()}</div>
                   <div><b>{escape(label)}</b><div class="sub">{escape(detail)}</div></div></div>""")
         amount.html(f'<div class="amount">{price(part.price)}</div>')
         url = offer_link(row["product_url"])
@@ -41,14 +41,20 @@ def builder(load):
     with st.container(key="controls"):
         navigation("build")
         left, middle, right = st.columns([4, 3, 3])
-        previous = st.session_state.get("build_settings", ("Gaming", 300000, 75000, True))
+        previous = st.session_state.get("build_settings", ("Gaming", 300000, 50000, True))
         usage = left.selectbox("Main use", list(USAGES), index=list(USAGES).index(previous[0]), key="build_usage")
         budget = middle.number_input("Total budget (PKR)", min_value=1, step=5000,
                                      value=previous[1], key="build_budget")
         reserve = right.number_input("Set aside (PKR)", min_value=0, step=5000,
                                      value=previous[2], key="build_reserve")
-        st.caption("Set aside your own allowance for the motherboard, power supply, case, cooling "
+        st.caption("Set aside your own allowance for the power supply, case, cooling "
                    "and fees. These costs are not quoted. Enter zero if already covered.")
+        boards = load("motherboard")
+        options = ["Automatic"] + sorted(n for n in boards.names if boards.specs[n]["ddr"] != "Unknown")
+        last = st.session_state.get("pinned_board")
+        selected = st.selectbox("Motherboard", options, index=options.index(last) if last in options else 0,
+                                key="build_board", help="Automatic selects the lowest eligible board price for each platform.")
+        st.session_state.pinned_board = selected
         used = st.checkbox("Include listings marked used", value=previous[3], key="build_used")
         st.session_state.build_settings = usage, budget, reserve, used
     hidden = st.session_state.setdefault("build_hidden", set())
@@ -56,14 +62,15 @@ def builder(load):
         hidden.clear()
         st.rerun()
     profile = USAGES[usage]
-    kinds = ["cpu", "ram", "ssd"]
+    kinds = ["cpu", "motherboard", "ram", "ssd"]
     if profile.min_vram:
         kinds.insert(1, "gpu")
     advisors = {k: load(k) for k in kinds}
     blocked = hidden.union(*(st.session_state.get(f"hidden_{k}", set()) for k in kinds))
     if blocked - hidden:
         st.caption("Offers hidden in component searches are also excluded. Restore them in the corresponding tab.")
-    result = recommend_build(advisors, budget, usage, reserve=reserve, hidden=blocked, allow_used=used)
+    result = recommend_build(advisors, budget, usage, reserve=reserve, hidden=blocked, allow_used=used,
+                             motherboard=None if selected == "Automatic" else selected)
     parts = result["parts"]
     if not parts:
         st.warning(f'The lowest eligible combination plus your allowance needs {price(result["minimum"])}. '
@@ -89,9 +96,9 @@ def builder(load):
     for kind in kinds:
         part_card(parts[kind], hidden)
     st.subheader("Before you buy")
-    st.write(f'Choose a {socket} motherboard with {ddr} desktop memory support and a '
+    st.write(f'The board matches {socket} and {ddr}. Confirm that it has a '
              f'{storage["form_factor"]} {storage["interface"]} connection. '
-             "Verify the exact CPU support list, BIOS, memory speed, slots and cooler.")
+             "Verify the exact CPU support list, BIOS, memory speed, slots, board dimensions and cooler.")
     st.write("Check GPU length, case clearance, PSU wattage and power connectors."
              if profile.min_vram else "Use a motherboard with a display output for the CPU's integrated graphics.")
     with st.expander("How this combination was chosen"):

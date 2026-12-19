@@ -84,13 +84,15 @@ def candidates(kind, advisor, usage, hidden, allow_used):
                 yield Part(kind, offer, spec, score)
 
 
-def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used=True):
+def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used=True, motherboard=None):
     if type(budget) is not int or budget < 1 or type(reserve) is not int or not 0 <= reserve < budget:
         raise ValueError("Enter a positive total budget and a smaller nonnegative reserve in whole PKR.")
     profile = USAGES[usage]
     kinds = ("cpu", "ram", "ssd", "gpu") if profile.min_vram else ("cpu", "ram", "ssd")
     kinds += ("motherboard",)
     pools = {k: list(candidates(k, advisors[k], profile, hidden, allow_used)) for k in kinds}
+    if motherboard:
+        pools["motherboard"] = [b for b in pools["motherboard"] if b.offer["model"] == motherboard]
     missing = [k.upper() for k, parts in pools.items() if not parts]
     if missing:
         raise ValueError("No eligible offers for " + ", ".join(missing) + ". Check hidden offers and condition filters.")

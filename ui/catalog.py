@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from urllib.parse import urlsplit
 
+from recommendation.motherboard import BoardAdvisor
 from recommendation.ssd import SsdAdvisor
 from recommendation.engine import CpuAdvisor, GpuAdvisor, RamAdvisor
 from preprocessing.training import PROCESSED
@@ -37,6 +38,12 @@ def ram_details(advisor, result):
     if row.get("latency") == "unknown":
         parts.append("CL unknown")
     return parts
+
+
+def board_details(advisor, result):
+    spec = advisor.specs[result["model"]]
+    return [spec["brand"], spec["socket"], spec["chipset"],
+            spec["ddr"] if spec["ddr"] != "Unknown" else "Memory type unconfirmed"]
 
 
 def ssd_details(advisor, result):
@@ -76,6 +83,11 @@ CATEGORIES = {
                     "Transfer rate alone cannot predict application performance.",
                     (PROCESSED / "ram_audit.csv", PROCESSED / "ram_coverage.csv",
                      MODELS / "ram_model.joblib", MODELS / "ram_brand_model.joblib"), score_field="speed_mt"),
+    "motherboard": Category("Motherboard", "developer_board", BoardAdvisor.load,
+                            "GIGABYTE A520M K V2 DDR4", board_details,
+                            "Verify CPU support, BIOS, expansion slots, storage ports and case size.",
+                            (PROCESSED / "motherboard_audit.csv", PROCESSED / "motherboard_coverage.csv",
+                             MODELS / "motherboard_model.joblib")),
     "ssd": Category("SSD", "storage", SsdAdvisor.load, "Samsung 990 PRO 1TB NVMe M.2 2280",
                     ssd_details, "Same interface and physical format. Check slot support, heatsink "
                     "clearance and warranty. Capacity does not measure read or write speed.",

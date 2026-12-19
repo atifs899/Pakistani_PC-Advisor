@@ -40,6 +40,14 @@ def test_total_budget_includes_reserve_and_competing_upgrades():
     assert recommend_build(data, 110, "Gaming", reserve=10)["subtotal"] == 100
 
 
+def test_pinned_board_is_required():
+    data = catalog()
+    with pytest.raises(ValueError, match="No eligible motherboard"):
+        recommend_build(data, 200, "Gaming", motherboard="wrong board")
+    result = recommend_build(data, 200, "Gaming", motherboard="board")
+    assert result["parts"]["motherboard"].offer["model"] == "board"
+
+
 def test_recalculate_after_exclusions():
     result = recommend_build(catalog(), 120, "Gaming", hidden={"drive10"}, allow_used=False)
     assert result["parts"]["ssd"].price == 12

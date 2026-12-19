@@ -50,18 +50,22 @@ def ram_filters(advisor, selected):
     return names, selected
 
 
-def ssd_filters(advisor, selected):
+def catalog_filters(advisor, selected, category):
     names = sorted(advisor.names)
     fields = (("brand", "Brand", "All Brands"), ("series", "Series", "All Series"),
               ("capacity_gb", "Capacity", "Any"), ("interface", "Interface", "Any"),
               ("form_factor", "Format", "Any"))
+    if category == "motherboard":
+        fields = (("brand", "Brand", "All Brands"), ("socket", "Socket", "Any"),
+                  ("chipset", "Chipset", "Any"), ("ddr", "Memory", "Any"),
+                  ("series", "Series", "All Series"))
     for column, (field, label, default) in zip(st.columns(5), fields):
         values = {name: str(advisor.specs.get(name, {}).get(field, "Unknown")) for name in names}
         if field == "capacity_gb":
             values = {name: value + " GB" for name, value in values.items()}
         options = [default] + sorted(set(values.values()), key=lambda x: (len(x), x)
                                      if field == "capacity_gb" else x)
-        key = "ssd_filter_" + field
+        key = category + "_filter_" + field
         if st.session_state.get(key) not in options:
             st.session_state[key] = default
         choice = column.selectbox(label, options, key=key)
@@ -107,15 +111,15 @@ def controls(key, advisor):
             if st.session_state.get("selection_ram") not in names:
                 st.session_state.selection_ram = selected
             st.session_state[state_key] = (selected, limit)
-        if key == "ssd":
-            names, selected = ssd_filters(advisor, selected)
-            if st.session_state.get("selection_ssd") not in names:
-                st.session_state.selection_ssd = selected
+        if key in {"ssd", "motherboard"}:
+            names, selected = catalog_filters(advisor, selected, key)
+            if st.session_state.get(f"selection_{key}") not in names:
+                st.session_state[f"selection_{key}"] = selected
             st.session_state[state_key] = (selected, limit)
         with st.form(f"search_{key}", border=False):
             left, mid, right = st.columns([5, 3, 2], vertical_alignment="bottom")
             label = "RAM configuration" if key == "ram" else f"{category.label} model"
-            name = left.selectbox(label, names, index=names.index(selected) if key not in {"ram", "ssd"} else None,
+            name = left.selectbox(label, names, index=names.index(selected) if key not in {"ram", "ssd", "motherboard"} else None,
                                   key=f"selection_{key}")
             budget = mid.number_input("Budget (PKR)", min_value=1, step=1000, value=limit,
                                       placeholder="No limit", key=f"budget_{key}")
@@ -171,6 +175,8 @@ def offer(row, section, hidden, key):
     stock = row["availability"] == "in_stock"
     if exact:
         note = difference(row["below_estimate_pkr"])
+    elif key == "motherboard":
+        note = escape(row["chipset"])
     elif section == "similar":
         metric = {"ram": "transfer rate", "ssd": "capacity"}.get(key, "performance")
         note = f'{row["performance_change_pct"]:+.1f}% {metric}'
@@ -192,7 +198,7 @@ def offer(row, section, hidden, key):
                        help="Hide this offer and show the next available listing"):
             hidden.add(row["product_url"])
             st.rerun()
-        if key in {"gpu", "ram", "ssd"}:
+        if key in {"gpu", "ram", "ssd", "motherboard"}:
             st.html(f'<div class="sub">{escape(row["raw_product_name"])}</div>')
         if key == "ssd" and row.get("inferred"):
             fields = row["inferred"].replace("form_factor", "format").replace("|", ", ")
@@ -225,11 +231,28 @@ def results(key, result, hidden):
         if result["estimate_source"] in {"brand", "general"}:
             st.caption("Limited series data. Using a " + result["estimate_source"] + " estimate.")
         st.caption("Brand and series filters narrow the selected drive. Alternatives include other brands.")
+    if key == "motherboard":
+        st.caption("Average error on unseen chipsets was Rs. 13,373. " + CATEGORIES[key].guidance)
+        if result["model"].endswith(" Unknown"):
+            st.warning("Memory generation unconfirmed. This board is excluded from automatic builds.")
     metric = {"ram": "transfer rate", "ssd": "capacity"}.get(key, "score")
     labels = ["Store offers", "Similar RAM" if ram else f"Similar {CATEGORIES[key].label}s", "Best value"]
+    if key == "motherboard":
+        labels = ["Store offers", "Same chipset", "Lowest platform prices"]
     for section, tab in zip(("exact", "similar", "value"), st.tabs(labels, key="results")):
         with tab:
-            if section != "exact":
+            if key == "motherboard" and section != "exact":
+                if result["model"].endswith(" Unknown"):
+                    st.info("Matching alternatives require a confirmed memory generation.")
+                    continue
+                if section == "similar":
+                    st.caption("Same chipset and memory type, lowest prices first.")
+                elif result["value_cap_pkr"]:
+                    st.caption(f'Same socket and memory type up to {price(result["value_cap_pkr"])}. Check BIOS and CPU support.')
+                else:
+                    st.info("Enter a budget for platform alternatives.")
+                    continue
+            elif section != "exact":
                 if not result.get(CATEGORIES[key].score_field):
                     st.info("Alternatives require a known drive format and interface." if key == "ssd" else
                             "Alternatives require a known form factor and memory specifications." if ram else
