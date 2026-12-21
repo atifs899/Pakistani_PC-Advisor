@@ -87,6 +87,9 @@ def test_budget_hide_restore_and_empty_results(app):
     submit(app)
     assert not app.get("link_button")
     assert any("No matching" in i.value for i in app.info)
+    assert any("Rs. 22,000 over" in i.value for i in app.info)
+    next(b for b in app.button if b.label == "Show offers without a budget").click().run()
+    assert app.number_input[0].value is None and len(app.get("link_button")) == 3
 
 
 def test_memory_configuration(app):
@@ -136,6 +139,9 @@ def test_auto_reserve_can_be_overridden_and_cleared(app):
     assert "Auto reduced" in app.warning[0].value
     app.number_input(key="build_reserve").set_value(50000).run()
     assert "Parts fit" in app.warning[0].value and not app.get("link_button")
+    next(b for b in app.button if b.label == "Use automatic reserve").click().run()
+    assert app.number_input(key="build_reserve").value is None
+    assert len(app.get("link_button")) == 5
     app.number_input(key="build_reserve").set_value(0).run()
     assert len(app.get("link_button")) == 5 and not app.warning
     app.number_input(key="build_reserve").set_value(None).run()

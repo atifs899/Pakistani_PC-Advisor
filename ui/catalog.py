@@ -104,7 +104,13 @@ STORES = {"czone": "Czone", "buyerspk": "BuyersPK", "junaidtech": "JunaidTech",
 def snapshot(rows):
     local = timezone(timedelta(hours=5))
     dates = [datetime.fromisoformat(r["observed_utc"]).astimezone(local).date() for r in rows]
-    return min(dates).strftime("%d %b %Y") if dates else "No snapshot"
+    if not dates:
+        return "No snapshot"
+    first, last = min(dates), max(dates)
+    if first == last:
+        return first.strftime("%d %b %Y")
+    start = first.strftime("%d" if (first.year, first.month) == (last.year, last.month) else "%d %b %Y")
+    return f"{start}–{last:%d %b %Y}"
 
 
 def offer_link(url):

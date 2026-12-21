@@ -34,6 +34,10 @@ def main():
         hidden = st.session_state.setdefault(f"hidden_{key}", set())
         filters = {"brand": st.session_state.ram_brand} if key == "ram" else {}
         result = advisor.recommend(name, budget=budget, unavailable=hidden, **filters)
+        if budget and not result["exact"]:
+            unrestricted = advisor.recommend(name, unavailable=hidden, **filters)["exact"]
+            if unrestricted:
+                result["lowest_outside_budget"] = int(unrestricted[0]["price_pkr"])
     except FileNotFoundError:
         st.error("No audited offers found. Run the collection and audit steps in README.md.")
         for code, category in CATEGORIES.items():
@@ -47,7 +51,7 @@ def main():
         return
     hero(key, advisor, result)
     results(key, result, hidden)
-    st.caption("Prices in PKR from saved listings. Check stock, model and condition with the retailer.")
+    st.caption("Confirm stock, condition and checkout prices with each store.")
 
 
 main()

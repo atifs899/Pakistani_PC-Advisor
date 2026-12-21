@@ -6,20 +6,25 @@ from ui.art import LOGO, chip, drive, graphics_card, memory, uri
 from ui.catalog import CATEGORIES, STORES, difference, offer_link, price, snapshot
 
 
-def header(advisor):
-    with st.container(horizontal=True, vertical_alignment="center"):
+def header(advisor=None):
+    with st.container(horizontal=True, vertical_alignment="center", key="masthead"):
         st.html(f'<div class="brand"><img alt="" src="{uri(LOGO)}"><div>PC Search <span>Adviser</span></div></div>')
-        stores = len({r["store"] for r in advisor.listings})
-        st.html(f'<div class="fresh">{stores} stores &nbsp; · &nbsp; Snapshot {snapshot(advisor.listings)}</div>')
+        if advisor is not None:
+            stores = len({r["store"] for r in advisor.listings})
+            st.html(f'<div class="fresh">{stores} stores · Saved {snapshot(advisor.listings)}</div>')
         with st.popover("How it works", icon=":material/help_outline:"):
-            st.write("Select a model and an optional budget in Pakistani rupees. Compare prices to apply both.")
-            st.write("Average errors on held-out families were Rs. 14,602 for CPUs, Rs. 45,885 for GPUs and Rs. 16,722 for general RAM estimates. "
-                     "Brand searches averaged Rs. 13,105 error on brand-specific prices. "
-                     "The RTX 5090 error was about Rs. 910,000. Check retailer prices before buying.")
-            st.write("SSD estimates use series, brand or general pricing. Average error on held-out "
-                     "capacity and interface groups was Rs. 9,324.")
-            st.write("Listings may include used parts. Prices exclude delivery and payment fees. Confirm price, stock and condition before buying.")
-            st.write("Hide a listing with × to show the next cheapest offer. This affects only your session.")
+            if advisor is None:
+                st.write("Choose your main use and total budget. Change either to recalculate the parts.")
+                st.write("Auto holds back up to one sixth of your budget for extras, capped at Rs. 50,000. "
+                         "Use Build preferences to pick a board or change ranking.")
+                st.write("Replace hides one listing and recalculates the entire build. Restore brings hidden offers back.")
+            else:
+                st.write("Choose a model and an optional spending limit, then select Compare prices. "
+                         "The first tab shows up to three matching offers, cheapest first.")
+                st.write("Hide an offer with the close button to see the next available listing. "
+                         "This also excludes it from the builder until restored.")
+            st.write("Prices are saved in Pakistani rupees. Estimates come from price models. "
+                     "Confirm stock, condition, fees and prices with the store.")
 
 
 def ram_filters(advisor, selected):
@@ -117,7 +122,7 @@ def controls(key, advisor):
                 st.session_state[f"selection_{key}"] = selected
             st.session_state[state_key] = (selected, limit)
         with st.form(f"search_{key}", border=False):
-            left, mid, right = st.columns([5, 3, 2], vertical_alignment="bottom")
+            left, mid, right = st.columns([4.8, 2.7, 2.5], vertical_alignment="bottom")
             label = "RAM configuration" if key == "ram" else f"{category.label} model"
             name = left.selectbox(label, names, index=names.index(selected) if key not in {"ram", "ssd", "motherboard"} else None,
                                   key=f"selection_{key}")
@@ -125,6 +130,9 @@ def controls(key, advisor):
                                       placeholder="No limit", key=f"budget_{key}")
             if right.form_submit_button("Compare prices", icon=":material/search:", type="primary",
                                         width="stretch"):
+                if not name:
+                    st.info("Choose a model to compare prices.")
+                    st.stop()
                 st.session_state[state_key] = (name, budget)
     return st.session_state[state_key]
 
@@ -150,14 +158,16 @@ def hero(key, advisor, result):
         heading = result["model"].split(" NVMe ")[0].split(" SATA ")[0]
         if result["predicted_pkr"]:
             estimate_label = result["estimate_source"].title() + " estimate"
+    if delta is None:
+        label = "Price difference"
     artwork = {"cpu": chip, "gpu": graphics_card, "ram": memory, "ssd": drive}.get(key)
     image = f'<img alt="" src="{uri(artwork())}">' if artwork else ""
     st.html(f"""<div class="hero">{image}
         <div class="eyebrow">{category.label} PRICE OVERVIEW</div>
         <h1>{escape(heading)}</h1><div class="details">{details}</div>
         <div class="metrics">
+        <div><small>Lowest offer</small><b class="mint">{price(best["price_pkr"]) if best else "No offer"}</b></div>
         <div><small>{estimate_label}</small><b>{price(result["predicted_pkr"])}</b></div>
-        <div><small>Lowest offer</small><b class="mint">{price(best["price_pkr"]) if best else '—'}</b></div>
         <div><small>{label}</small><b>{gap}</b></div></div></div>""")
 
 
@@ -192,14 +202,13 @@ def offer(row, section, hidden, key):
         amount.html(f'<div class="amount">{price(row["price_pkr"])}</div><div class="sub">{note}</div>')
         url = offer_link(row["product_url"])
         if url:
-            action.link_button("View offer", url, icon=":material/north_east:", icon_position="right",
-                               width="stretch", key=f"link_{tag}")
+            action.link_button("View offer", url, width="stretch", key=f"link_{tag}")
         if hide.button("", icon=":material/close:", type="tertiary", key=f"hide_{tag}",
                        help="Hide this offer and show the next available listing"):
             hidden.add(row["product_url"])
             st.rerun()
-        if key in {"gpu", "ram", "ssd", "motherboard"}:
-            st.html(f'<div class="sub">{escape(row["raw_product_name"])}</div>')
+        if key in {"gpu", "ram", "ssd", "motherboard"} and row["raw_product_name"] != title:
+            st.html(f'<details class="listing"><summary>Store listing</summary>{escape(row["raw_product_name"])}</details>')
         if key == "ssd" and row.get("inferred"):
             fields = row["inferred"].replace("form_factor", "format").replace("|", ", ")
             st.caption(f"Verify {fields} with the store. Inferred from other listings in this series.")
@@ -209,9 +218,15 @@ def offer(row, section, hidden, key):
                        if "url_model_conflict" in flags else "Verify this listing's price and packaging with the store.")
 
 
+def remove_limit(key):
+    name, _ = st.session_state[f"query_{key}"]
+    st.session_state[f"query_{key}"] = (name, None)
+    st.session_state[f"budget_{key}"] = None
+
+
 def results(key, result, hidden):
     if key == "gpu" and result["model"].startswith("RTX 5090 "):
-        st.warning("RTX 5090 prices vary widely. The model missed by about Rs. 910,000 in validation. Prioritize store offers.")
+        st.warning("RTX 5090 prices vary widely. Compare store offers before relying on the estimate.")
     if hidden and st.button(f"Restore hidden offers ({len(hidden)})", icon=":material/undo:"):
         hidden.clear()
         st.rerun()
@@ -223,16 +238,15 @@ def results(key, result, hidden):
             st.info("Limited brand data. The estimate uses matching specifications across all brands.")
         if result["brand"]:
             st.caption("Store offers match the selected brand. Similar RAM shows other brands. Best value includes all brands.")
-        st.caption("Check module count, slots, "
-                   "motherboard support and XMP or EXPO requirements before buying.")
+
     if key == "ssd":
         if result.get("capacity_gb") == 8000 or " 8TB " in result["model"]:
             st.warning("8TB estimates have limited evidence. Check store prices carefully.")
         if result["estimate_source"] in {"brand", "general"}:
             st.caption("Limited series data. Using a " + result["estimate_source"] + " estimate.")
-        st.caption("Brand and series filters narrow the selected drive. Alternatives include other brands.")
+
     if key == "motherboard":
-        st.caption("Average error on unseen chipsets was Rs. 13,373. " + CATEGORIES[key].guidance)
+        st.caption("Verify CPU support and BIOS version with the board manufacturer.")
         if result["model"].endswith(" Unknown"):
             st.warning("Memory generation unconfirmed. This board is excluded from automatic builds.")
     metric = {"ram": "transfer rate", "ssd": "capacity"}.get(key, "score")
@@ -268,6 +282,12 @@ def results(key, result, hidden):
                     measure = metric if key in {"ram", "ssd"} else "performance"
                     st.caption(f"Highest {measure} per Rs. 1,000 up to {price(cap)}, with at least 90% of the selected {metric}. " + CATEGORIES[key].guidance)
             if not result[section]:
+                if section == "exact" and result.get("lowest_outside_budget"):
+                    lowest = result["lowest_outside_budget"]
+                    st.info(f"No matching offers within budget. The cheapest is {price(lowest)}, "
+                            f"{price(lowest - result['budget_pkr'])} over your limit.")
+                    st.button("Show offers without a budget", on_click=remove_limit, args=(key,))
+                    continue
                 st.info("No matching offers. Try a higher budget or restore hidden offers."
                         if result["budget_pkr"] or hidden else "No eligible offers in this snapshot.")
             for row in result[section]:

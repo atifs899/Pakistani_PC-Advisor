@@ -5,15 +5,15 @@ from pathlib import Path
 import streamlit as st
 
 from recommendation.build import USAGES, recommend_build
-from ui.art import LOGO, uri
+from ui.art import uri
 from ui.catalog import STORES, difference, offer_link, price, snapshot
-from ui.views import navigation
+from ui.views import header, navigation
 
 
 TOWER = uri(Path(__file__).with_name("tower.svg").read_text(encoding="utf-8"))
 
 
-def part_card(part, hidden, use_ml):
+def part_card(part, hidden):
     row = part.offer
     kind = part.kind
     store = STORES.get(row["store"], row["store"])
@@ -22,20 +22,14 @@ def part_card(part, hidden, use_ml):
         label = row["brand"] + " " + label
     stock = "In stock" if row["availability"] == "in_stock" else "Verify stock"
     condition = "Condition unknown" if row["condition"] == "unknown" else row["condition"].title()
-    detail = f"{store} · {condition} · {snapshot([row])}"
+    detail = f"{store} · {condition}"
     status = "available" if row["availability"] == "in_stock" else "verify"
     with st.container(key=f"offer_build_{kind}"):
-        info, amount, link, change = st.columns([5, 2, 1.7, 1.5], vertical_alignment="center")
+        info, amount, link, change = st.columns([5, 2.35, 1.85, 1.6], vertical_alignment="center")
         info.html(f"""<div class="shop"><div class="avatar {kind}">{"MB" if kind == "motherboard" else kind.upper()}</div>
                   <div><b>{escape(label)}</b><div class="sub">{escape(detail)} <span class="{status}">{stock}</span></div></div></div>""")
-        note = "No ML estimate"
-        if part.estimate:
-            note = (f'{part.estimate_source.title()} ML · {price(part.estimate)}<br>'
-                    f'{difference(part.estimate - part.price)}')
+        note = f"Est. {price(part.estimate)}" if part.estimate else "No estimate"
         amount.html(f'<div class="amount">{price(part.price)}</div><div class="sub">{note}</div>')
-        if use_ml and part.estimate:
-            amount.caption("Used · no bonus" if row["condition"] == "used"
-                           else f"ML bonus +{part.bonus:.2f}")
         url = offer_link(row["product_url"])
         if url:
             link.link_button("View offer", url, width="stretch", key=f"build_link_{kind}")
@@ -43,16 +37,31 @@ def part_card(part, hidden, use_ml):
                          help="Hide this URL and optimize the whole build again"):
             hidden.add(row["product_url"])
             st.rerun()
-        if row["raw_product_name"] != label:
-            st.html(f'<details class="listing"><summary>Retailer title</summary>{escape(row["raw_product_name"])}</details>')
         if row.get("inferred"):
-            st.caption("Check the SSD specifications. Some details come from other listings in this series.")
+            st.caption("Confirm the SSD specifications with the store. Some were inferred.")
         if kind == "ram" and part.specs["modules"] == "unknown":
-            st.caption("Stick count unknown. Confirm the number of sticks and available motherboard slots before buying.")
+            st.caption("Stick count unknown. Check available RAM slots.")
+
+
+def shopping_list(result):
+    lines = [f"PC Search Adviser | {result['usage']}", f"Budget {price(result['budget'])}"]
+    for part in result["parts"].values():
+        row = part.offer
+        lines.extend(["", f"{part.kind.upper()} | {row['raw_product_name']}",
+                      f"{STORES.get(row['store'], row['store'])} | {price(part.price)} | {snapshot([row])}",
+                      offer_link(row["product_url"]) or "Link unavailable"])
+    lines.extend(["", f"Parts {price(result['subtotal'])}", f"Reserve {price(result['reserve'])}",
+                  f"Planned total {price(result['subtotal'] + result['reserve'])}",
+                  "Check stock, compatibility, condition and final prices before buying."])
+    return "\n".join(lines)
+
+
+def reset_reserve():
+    st.session_state.build_reserve = None
 
 
 def builder(load):
-    st.html(f'<div class="brand"><img alt="" src="{uri(LOGO)}"><div>PC Search <span>Adviser</span></div></div>')
+    header()
     navigation("build")
     with st.container(key="dashboard"):
         settings, summary = st.columns([.94, 1.46], gap="medium")
@@ -67,20 +76,23 @@ def builder(load):
         if "build_reserve" not in st.session_state:
             st.session_state.build_reserve = previous[2]
         reserve = right.number_input("Reserve (PKR)", min_value=0, step=5000,
-                                     value=None, key="build_reserve", placeholder="Auto")
-        st.caption("Leave reserve blank for Auto, enter a fixed amount for the power supply, "
-                   "case, cooling and fees, or use zero for parts only.")
-        boards = load("motherboard")
-        options = ["Automatic"] + sorted(n for n in boards.names if boards.specs[n]["ddr"] != "Unknown")
-        last = st.session_state.get("pinned_board")
-        selected = st.selectbox("Motherboard", options, index=options.index(last) if last in options else 0,
-                                key="build_board", help="Automatic selects the lowest eligible board price for each platform.")
-        st.session_state.pinned_board = selected
-        used = st.toggle("Include used parts", value=previous[3], key="build_used")
-        use_ml = st.toggle("ML-assisted ranking", value=st.session_state.get("ml_preference", True),
-                           key="build_ml", help="Use estimated prices to help choose between close builds. "
-                           "Turn off to compare with the original performance ranking.")
-        st.session_state.ml_preference = use_ml
+                                     value=None, key="build_reserve", placeholder="Auto",
+                                     help="Auto reserves up to one sixth of the budget, capped at Rs. 50,000. "
+                                          "Enter a fixed amount, zero for parts only, or clear to reset.")
+        st.caption("Leave blank for Auto. Reserve covers the power supply, case, cooling and fees.")
+        used = st.toggle("Include used parts", value=previous[3], key="build_used",
+                         help="Turning this off excludes known used parts. Some stores omit the condition.")
+        with st.expander("Build preferences"):
+            boards = load("motherboard")
+            options = ["Automatic"] + sorted(n for n in boards.names if boards.specs[n]["ddr"] != "Unknown")
+            last = st.session_state.get("pinned_board")
+            selected = st.selectbox("Motherboard", options, index=options.index(last) if last in options else 0,
+                                    key="build_board", help="Automatic lets the builder choose a compatible board.")
+            st.session_state.pinned_board = selected
+            use_ml = st.toggle("ML-assisted ranking", value=st.session_state.get("ml_preference", True),
+                               key="build_ml", help="Use estimated prices to help choose between close builds. "
+                               "Turn off to compare with the original performance ranking.")
+            st.session_state.ml_preference = use_ml
         st.session_state.build_settings = usage, budget, reserve, used
     hidden = st.session_state.setdefault("build_hidden", set())
     if hidden and st.button(f"Restore hidden build offers ({len(hidden)})", key="restore_build"):
@@ -99,6 +111,8 @@ def builder(load):
                                  motherboard=None if selected == "Automatic" else selected, use_ml=use_ml)
     except ValueError as exc:
         summary.error(str(exc))
+        if reserve is not None and reserve >= budget:
+            summary.button("Use automatic reserve", on_click=reset_reserve)
         return
     parts = result["parts"]
     automatic = reserve is None
@@ -116,7 +130,8 @@ def builder(load):
         </section>""")
         if floor <= budget:
             summary.warning(f"Parts fit with up to {price(budget - floor)} reserved. "
-                            "Clear the reserve field for Auto or lower your fixed reserve.")
+                            "Lower the reserve or switch to Auto.")
+            summary.button("Use automatic reserve", on_click=reset_reserve)
         else:
             summary.warning(f"Even with zero reserve, you need {price(floor - budget)} more for parts. "
                             f"This profile requires at least {profile.min_ram} GB RAM and "
@@ -127,15 +142,18 @@ def builder(load):
     socket = parts["cpu"].specs["socket"]
     ddr = parts["ram"].specs["ddr"]
     storage = parts["ssd"].specs
-    graphics = "Dedicated GPU" if profile.min_vram else "Integrated graphics"
+    graphics = f'{parts["gpu"].specs["vram_gb"]} GB VRAM' if profile.min_vram else "Integrated graphics"
+    ram = parts["ram"].specs["capacity_gb"]
+    capacity = int(storage["capacity_gb"])
+    drive = f"{capacity // 1000} TB" if capacity % 1000 == 0 else f"{capacity} GB"
     remaining = budget - subtotal - reserve
     summary.html(f"""<section class="plan">
         <img class="tower" alt="" src="{TOWER}">
-        <div class="eyebrow">{"ML-ASSISTED BUILD" if use_ml else "PERFORMANCE BUILD"}</div>
+        <div class="eyebrow">{socket} &nbsp; / &nbsp; {ddr}</div>
         <h1>{escape(usage)} PC</h1>
-        <div class="plan-spec">{socket} &nbsp; / &nbsp; {ddr} &nbsp; / &nbsp; {graphics}</div>
+        <div class="plan-spec">{ram} GB RAM · {drive} SSD<br>{graphics}</div>
         <div class="plan-total">{price(subtotal + reserve)}</div>
-        <div class="plan-limit">Planned out of {price(budget)}</div>
+        <div class="plan-limit">Planned spend · {price(budget)} budget</div>
         <div class="allocation" aria-hidden="true">
           <i style="width:{100 * subtotal / budget:.4f}%"></i>
           <i style="width:{100 * reserve / budget:.4f}%"></i>
@@ -149,10 +167,16 @@ def builder(load):
     if reserve < result["target_reserve"]:
         summary.warning(f"Auto reduced the reserve to {price(reserve)} to fit the parts. "
                         "Power supply, case, cooling and fees may exceed this amount.")
-    elif automatic:
-        summary.caption("Auto sets aside one sixth of your budget up to Rs. 50,000. "
-                        "Check actual costs for the power supply, case, cooling and fees.")
-    st.html(f'<div class="parts-heading">Recommended parts <span>{len(parts)}</span></div>')
+    selected_rows = [p.offer for p in parts.values()]
+    stores = len({r["store"] for r in selected_rows})
+    stock_checks = sum(r["availability"] != "in_stock" for r in selected_rows)
+    heading, download = st.columns([4, 1.3], vertical_alignment="center")
+    heading.html(f'<div class="parts-heading">Recommended parts <span>{len(parts)}</span></div>'
+                 f'<div class="sub">{stores} {"stores" if stores != 1 else "store"} · '
+                 f'Saved prices {snapshot(selected_rows)}'
+                 + (f' · {stock_checks} stock {"check" if stock_checks == 1 else "checks"} needed' if stock_checks else '') + '</div>')
+    download.download_button("Save list", shopping_list(result), "pc-parts.txt", "text/plain",
+                             icon=":material/download:", on_click="ignore", width="stretch")
     if profile.preferred_storage and int(storage["capacity_gb"]) < profile.preferred_storage:
         st.caption(f"Selected {storage['capacity_gb']} GB storage. The builder upgrades to "
                    f"{profile.preferred_storage} GB or more when an eligible build fits after the reserve.")
@@ -161,30 +185,38 @@ def builder(load):
         st.caption("Budget gaming build. Check the RAM and VRAM requirements of the games you play.")
     elif usage == "Programming" and int(parts["ram"].specs["capacity_gb"]) < 16:
         st.caption("Budget programming build. Consider 16 GB or more if you run virtual machines or several development tools together.")
-    count = sum(p.estimate is not None for p in parts.values())
-    if not count:
-        st.info("No estimates for the selected parts. Their prices come from store listings.")
-    elif not use_ml:
-        st.caption("Performance ranking is active. ML estimates are shown for comparison only.")
-    elif result["changed"]:
-        changed = ", ".join(k.upper() if k != "motherboard" else k for k in result["changed"])
-        saving = result["baseline_subtotal"] - subtotal
-        cost = f"{price(saving)} less" if saving else "the same parts cost"
-        st.info(f"Compared with performance ranking, ML changed {changed} for {cost}. "
-                f"Workload score change {result['performance_delta']:+.2f} points. "
-                f"Estimates available for {count} of {len(parts)} parts.")
-    else:
-        st.caption(f"Both rankings picked the same parts. Estimates available for {count} of {len(parts)} parts.")
-    st.caption("Replace recalculates the entire build. Confirm stock, condition and final prices with each store.")
     for kind in kinds:
-        part_card(parts[kind], hidden, use_ml)
-    with st.expander("Before you buy", expanded=True):
+        part_card(parts[kind], hidden)
+    with st.expander("Before you buy"):
+        st.write("Confirm stock, condition and checkout prices with each store. Replace hides the offer and rebuilds the list.")
+        for kind in kinds:
+            row = parts[kind].offer
+            st.html(f'<div class="sub"><b>{kind.upper()}</b> · {escape(row["raw_product_name"])} · {snapshot([row])}</div>')
         st.write(f'The board matches {socket} and {ddr}. Confirm that it has a '
                  f'{storage["form_factor"]} {storage["interface"]} connection. '
                  "Verify the exact CPU support list, BIOS, memory speed, slots, board dimensions and cooler.")
         st.write("Check GPU length, case clearance, PSU wattage and power connectors."
                  if profile.min_vram else "Use a motherboard with a display output for the CPU's integrated graphics.")
     with st.expander("How this combination was chosen"):
+        count = sum(p.estimate is not None for p in parts.values())
+        if not count:
+            st.info("No estimates for the selected parts. Their prices come from store listings.")
+        elif not use_ml:
+            st.caption("Performance ranking is active. ML estimates are shown for comparison only.")
+        elif result["changed"]:
+            changed = ", ".join(k.upper() if k != "motherboard" else k for k in result["changed"])
+            saving = result["baseline_subtotal"] - subtotal
+            cost = f"{price(saving)} less" if saving else "the same parts cost"
+            st.info(f"Compared with performance ranking, ML changed {changed} for {cost}. "
+                    f"Workload score change {result['performance_delta']:+.2f} points. "
+                    f"Estimates available for {count} of {len(parts)} parts.")
+        else:
+            st.caption(f"Both rankings picked the same parts. Estimates available for {count} of {len(parts)} parts.")
+        for part in parts.values():
+            if part.estimate:
+                bonus = f" · ML bonus +{part.bonus:.2f}" if use_ml else ""
+                st.caption(f"{part.kind.upper()} · {part.estimate_source.title()} estimate "
+                           f"{price(part.estimate)} · {difference(part.estimate - part.price)}{bonus}")
         st.write(profile.description)
         st.write(f"Minimum {profile.min_ram} GB RAM and {profile.min_storage} GB storage. "
                  + (f"Minimum {profile.min_vram} GB graphics memory." if profile.min_vram
