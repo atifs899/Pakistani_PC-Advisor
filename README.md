@@ -12,6 +12,11 @@ See [motherboard setup and validation](docs/motherboard.md) for board search and
 
 ## Plan a PC
 
+PC Builder opens with **ML-assisted ranking** enabled. It compares store
+prices with the existing component models and shows how the selected parts
+differ from the performance-only build. Turn the switch off for the original
+ranking. Both modes use listed PKR prices for the budget.
+
 Open **PC builder**, choose a use and enter the total budget in PKR. Set aside
 an allowance for the PSU, case, cooling and fees. The builder
 prices the motherboard, CPU, desktop RAM and internal SSD, plus a dedicated GPU for gaming,

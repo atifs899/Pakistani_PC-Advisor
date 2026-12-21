@@ -33,11 +33,62 @@ speed or video editing performance. SSD speed, memory latency and power consumpt
 The board price counts toward the budget. The board itself earns no performance points.
 
 The algorithm keeps the cheapest eligible listing per model, discards dominated
-GPU and SSD pairs, then considers every allowed CPU and RAM pairing with the
-lowest-priced eligible board and best affordable remaining pair. Choose a
+GPU and SSD pairs, then considers every allowed CPU and RAM pairing. The
+performance pass uses the lowest-priced eligible board and best affordable
+remaining pair. Choose a
 specific motherboard to constrain the search to that model. Replacing its
 offer keeps the selected model. Switch back to Automatic to allow other boards. It minimizes cost for equal utility. If no
 combination fits, the displayed minimum includes the current allowance.
+
+## ML-assisted ranking
+
+The switch defaults to on. The first pass still finds the original performance
+build. The second maximizes workload score plus price bonuses, with the first
+build's actual parts subtotal as its spending ceiling. The reserve stays fixed.
+The second pass rebuilds the graphics and storage frontier with the new scores.
+For each platform it also keeps compatible boards whose bonus improves on all
+cheaper boards. A pinned board remains mandatory. Disabling assistance keeps
+price comparisons visible and uses the original ranking.
+
+Each model's cheapest eligible offer receives an estimate through the same
+catalog lookup used for component search. RAM uses the offer brand when
+supported. SSD tries series, brand and general models in order. CPU, GPU and
+motherboard use their respective regressions. Predictions are cached with the
+loaded adviser, which Streamlit refreshes when the source files change.
+
+For a positive estimate E and listed price P, the price bonus is
+
+```text
+gap = max(0, 1 - P/E)
+scale = max(0.10, family_MAPE_percent / 100)
+bonus = min(1, gap / scale)
+assisted score = workload score + sum of part bonuses
+```
+
+For example, a Rs. 90,000 listing against a Rs. 100,000 estimate with 20%
+family MAPE earns 0.5 points. The default scale is 25% when the fitted model
+lacks the percentage metric, as in the original CPU bundle. Known used parts,
+missing estimates and offers priced at or above their estimates earn zero.
+Unknown condition can include used parts. Family MAPE describes aggregate
+validation error, not the reliability of an individual prediction.
+
+The one-point cap, 10% floor and default scale are hand-set safeguards. The
+original workload score can fall by at most five points for a dedicated build
+and four for an integrated build. The UI reports the change in workload points
+and actual subtotal relative to the first pass. A gap against an estimate is
+not a guaranteed saving. Some of these offers contributed to model training.
+
+### Snapshot comparison
+
+With the saved December 2026 data, default used-part setting, automatic board,
+no hidden offers and a Rs. 50,000 reserve, we checked all five profiles at
+Rs. 150k, 200k, 250k, 300k, 350k, 400k, 500k, 700k and 1,000k.
+Of 45 requests, 22 changed selections. Nineteen kept both cost and workload
+score unchanged. Three lowered cost and workload score. The largest workload
+decrease was 1.53 points. No request exceeded its original subtotal. The
+Rs. 300,000 gaming example changed RAM at the same Rs. 243,978 parts subtotal.
+This checks behavior on a fixed catalog. It does not measure satisfaction,
+gaming performance or future purchase savings.
 
 Sold-out offers, exclusions, conflicting model links, flagged price discrepancies
 and hidden URLs are skipped. The used toggle filters known used listings only.
