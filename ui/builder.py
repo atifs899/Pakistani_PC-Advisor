@@ -153,6 +153,11 @@ def builder(load):
         summary.caption("Auto sets aside one sixth of your budget up to Rs. 50,000. "
                         "Check actual costs for the power supply, case, cooling and fees.")
     st.html(f'<div class="parts-heading">Recommended parts <span>{len(parts)}</span></div>')
+    if usage == "Gaming" and (int(parts["ram"].specs["capacity_gb"]) < 16
+                              or int(parts["gpu"].specs["vram_gb"]) < 6):
+        st.caption("Budget gaming build. Check the RAM and VRAM requirements of the games you play.")
+    elif usage == "Programming" and int(parts["ram"].specs["capacity_gb"]) < 16:
+        st.caption("Budget programming build. Consider 16 GB or more if you run virtual machines or several development tools together.")
     count = sum(p.estimate is not None for p in parts.values())
     if not count:
         st.info("No estimates for the selected parts. Their prices come from store listings.")

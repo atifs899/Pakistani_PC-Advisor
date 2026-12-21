@@ -20,12 +20,14 @@ prices in PKR. The component ML estimates do not count toward spending.
 
 | Use | Weights for CPU / GPU / RAM / SSD | Minimum RAM | Minimum SSD | Minimum VRAM |
 | --- | --- | ---: | ---: | ---: |
-| Gaming | 30 / 52 / 10 / 8 | 16 GB | 480 GB | 6 GB |
+| Gaming | 30 / 52 / 10 / 8 | 8 GB | 480 GB | 4 GB |
 | Video editing | 31 / 26 / 23 / 20 | 16 GB | 500 GB | 6 GB |
 | 3D rendering | 20 / 57 / 16 / 7 | 16 GB | 480 GB | 8 GB |
-| Programming | 50 / 0 / 32 / 18 | 16 GB | 480 GB | Integrated |
+| Programming | 50 / 0 / 32 / 18 | 8 GB | 480 GB | Integrated |
 | Office and study | 40 / 0 / 35 / 25 | 8 GB | 240 GB | Integrated |
 
+These thresholds determine eligibility. Higher capacities can still earn more
+points when the budget allows. Check the requirements of your games and tools.
 These are adjustable-in-code preferences in recommendation/build.py. Each score
 is a weighted sum of base-two logarithms. CPU and GPU Blender scores need at
 least three runs. Graphics utility combines 70% rendering score and 30% VRAM
@@ -81,7 +83,7 @@ and four for an integrated build. The UI reports the change in workload points
 and actual subtotal relative to the first pass. A gap against an estimate is
 not a guaranteed saving. Some of these offers contributed to model training.
 
-### Snapshot comparison
+### Historical snapshot comparison before lowering Gaming and Programming minimums
 
 With the saved December 2026 data, default used-part setting, automatic board,
 no hidden offers and a Rs. 50,000 reserve, we checked all five profiles at
