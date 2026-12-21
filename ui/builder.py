@@ -153,6 +153,9 @@ def builder(load):
         summary.caption("Auto sets aside one sixth of your budget up to Rs. 50,000. "
                         "Check actual costs for the power supply, case, cooling and fees.")
     st.html(f'<div class="parts-heading">Recommended parts <span>{len(parts)}</span></div>')
+    if profile.preferred_storage and int(storage["capacity_gb"]) < profile.preferred_storage:
+        st.caption(f"Selected {storage['capacity_gb']} GB storage. The builder upgrades to "
+                   f"{profile.preferred_storage} GB or more when an eligible build fits after the reserve.")
     if usage == "Gaming" and (int(parts["ram"].specs["capacity_gb"]) < 16
                               or int(parts["gpu"].specs["vram_gb"]) < 6):
         st.caption("Budget gaming build. Check the RAM and VRAM requirements of the games you play.")

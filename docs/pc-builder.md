@@ -20,11 +20,16 @@ prices in PKR. The component ML estimates do not count toward spending.
 
 | Use | Weights for CPU / GPU / RAM / SSD | Minimum RAM | Minimum SSD | Minimum VRAM |
 | --- | --- | ---: | ---: | ---: |
-| Gaming | 30 / 52 / 10 / 8 | 8 GB | 480 GB | 4 GB |
+| Gaming | 30 / 52 / 10 / 8 | 8 GB | 256 GB | 4 GB |
 | Video editing | 31 / 26 / 23 / 20 | 16 GB | 500 GB | 6 GB |
 | 3D rendering | 20 / 57 / 16 / 7 | 16 GB | 480 GB | 8 GB |
-| Programming | 50 / 0 / 32 / 18 | 8 GB | 480 GB | Integrated |
+| Programming | 50 / 0 / 32 / 18 | 8 GB | 256 GB | Integrated |
 | Office and study | 40 / 0 / 35 / 25 | 8 GB | 240 GB | Integrated |
+
+Gaming and Programming use SSDs from 256 GB up to 511 GB only when no eligible
+build with at least 512 GB fits after the reserve. Once a 512 GB or larger drive
+fits, both rankings select within that tier before considering other upgrades.
+The minimum budget still reflects the cheapest eligible build.
 
 These thresholds determine eligibility. Higher capacities can still earn more
 points when the budget allows. Check the requirements of your games and tools.
