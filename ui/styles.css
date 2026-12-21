@@ -1,6 +1,6 @@
 [data-testid="stHeader"] {display:none}
 .stMainBlockContainer {max-width:1160px;padding:22px 32px 42px}
-.stMainBlockContainer > [data-testid="stVerticalBlock"] {gap:18px}
+.stMainBlockContainer > [data-testid="stVerticalBlock"] {gap:14px}
 .brand {display:flex;align-items:center;gap:12px;font-size:23px;font-weight:750;letter-spacing:-.85px}
 .brand img {width:40px}
 .brand span {color:#5547e8}
@@ -13,14 +13,13 @@
 .st-key-controls [data-testid="stFormSubmitButton"] button {min-height:44px;font-weight:600}
 .st-key-kinds button {padding:3px 16px;min-height:34px;border-color:transparent;background:#f6f7fb;color:#646f89}
 .st-key-kinds button:disabled {opacity:.68}
-.st-key-kinds button[kind="primary"] {background:#efedff;color:#4a3be1;border-color:#d5d0ff}
 .st-key-kinds button p {font-weight:600;font-size:14px}
 .hero {position:relative;isolation:isolate;overflow:hidden;border-radius:18px;color:white;
  background:linear-gradient(108deg,#161d42 8%,#242756 58%,#3e368d);padding:25px 32px}
 .hero img {position:absolute;right:-1%;z-index:-1;top:0;height:100%;width:42%;object-fit:contain}
 .hero .eyebrow {color:#b7bcff;font-size:11px;font-weight:700;letter-spacing:1.9px}
-.hero h1 {color:white;font-size:clamp(24px,3vw,34px);line-height:1.15;letter-spacing:-1px;margin:0;padding:8px 0;font-weight:700}
-.details {font-size:14px;color:#d6dcf5}
+.hero h1 {max-width:64%;overflow-wrap:anywhere;color:white;font-size:clamp(24px,3vw,34px);line-height:1.15;letter-spacing:-1px;margin:0;padding:8px 0;font-weight:700}
+.details {max-width:65%;font-size:14px;color:#d6dcf5}
 .metrics {display:flex;margin-top:23px;gap:28px}
 .metrics>div+div {border-left:1px solid #ffffff36;padding-left:28px}
 .metrics small {color:#ced3f4;font-size:13px}
@@ -61,7 +60,7 @@
 .parts-heading {font-size:24px;display:flex;align-items:center;gap:10px;margin-top:6px}
 .parts-heading span {border-radius:9px;background:#e6e4ff;color:#4f42cd;padding:3px 10px;font-size:15px}
 .plan {position:relative;isolation:isolate;overflow:hidden;color:white;border-radius:20px;
- padding:32px;min-height:390px;display:flex;flex-direction:column;justify-content:center;
+ padding:26px 30px;min-height:342px;display:flex;flex-direction:column;justify-content:center;
  background:radial-gradient(ellipse at 88% 22%,#5649b0 0,transparent 55%),linear-gradient(120deg,#151938,#272464)}
 .plan:before {content:"";position:absolute;inset:0;z-index:-2;opacity:.13;
  background-image:linear-gradient(#c8cbff 1px,transparent 1px),linear-gradient(90deg,#c8cbff 1px,transparent 1px);
@@ -71,8 +70,8 @@
 .plan h1 {font-size:clamp(24px,2.6vw,34px);max-width:61%;margin:0;padding:8px 0;line-height:1.15;color:white;letter-spacing:-1px}
 .plan-spec,.plan-limit {font-size:14px;color:#d0d4f7}
 .plan-spec {max-width:62%}
-.plan-total {font-size:clamp(28px,3.2vw,43px);font-weight:750;letter-spacing:-1.6px;line-height:1.18;margin:36px 0 6px}
-.allocation {display:flex;height:10px;border-radius:10px;overflow:hidden;margin:32px 0 20px;background:#76e6cf}
+.plan-total {font-size:clamp(28px,3.2vw,43px);font-weight:750;letter-spacing:-1.6px;line-height:1.18;margin:19px 0 4px}
+.allocation {display:flex;height:10px;border-radius:10px;overflow:hidden;margin:21px 0 14px;background:#76e6cf}
 .allocation i:first-child,.breakdown div:first-child small:before {background:#9185ff}
 .allocation i+i,.breakdown div:nth-child(2) small:before {background:#f9bf77}
 .breakdown {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-variant-numeric:tabular-nums}
@@ -114,4 +113,70 @@
  .st-key-budget_inputs [data-testid="stHorizontalBlock"] {flex-wrap:nowrap;gap:8px}
  .st-key-budget_inputs [data-testid="stColumn"] {min-width:0;flex:1 1 0}
  .st-key-budget_inputs button {width:27px}
+}
+
+
+/* Keep comparison actions readable when the app is in a narrow window. */
+.st-key-masthead {justify-content:space-between;gap:8px}
+.st-key-masthead .brand {white-space:nowrap}
+.st-key-dashboard .st-key-controls {gap:9px}
+.st-key-controls [data-testid="stExpander"] details {border:0;border-top:1px solid #e1e5ef;border-radius:0}
+.st-key-controls [data-testid="stExpander"] summary {padding:9px 0 0;color:#4e42c5}
+.st-key-controls [data-testid="stExpanderDetails"] {padding:12px 0 0}
+.st-key-controls [data-testid="stCaptionContainer"] p,
+[class*="st-key-offer_"] [data-testid="stCaptionContainer"] p {font-size:13px;line-height:1.45;color:#54617b}
+[class*="st-key-offer_"] {gap:4px}
+[class*="st-key-offer_"] .shop b {line-height:1.3;overflow-wrap:anywhere}
+[class*="st-key-offer_"] .amount {font-variant-numeric:tabular-nums}
+[class*="st-key-offer_"] .available,[class*="st-key-offer_"] .verify {white-space:nowrap}
+.st-key-dashboard .st-key-controls [data-testid="stNumberInput"] button {width:25px}
+.st-key-dashboard .st-key-controls [data-testid="stNumberInput"] input {padding-inline:9px}
+.st-key-dashboard .st-key-controls [data-testid="stNumberInput"] input:placeholder-shown {font-style:italic}
+[data-testid="stDownloadButton"] button {color:#483ec0;border-color:#cec9f6}
+@media(max-width:980px) {
+ .st-key-dashboard .st-key-controls {padding:14px}
+ .st-key-dashboard .st-key-controls [data-testid="stNumberInput"] [data-testid^="stNumberInputStep"] {display:none}
+ .st-key-dashboard .st-key-controls [data-testid="stNumberInput"] input {width:100%}
+ .st-key-dashboard .st-key-controls [data-testid="stWidgetLabel"] p {font-size:12px}
+ [class*="st-key-offer_"] {padding:13px 14px}
+ [class*="st-key-offer_"] [data-testid="stHorizontalBlock"] {gap:9px}
+ [class*="st-key-offer_"] button,[class*="st-key-offer_"] a,
+ .st-key-controls [data-testid="stFormSubmitButton"] button {padding-inline:7px}
+ .st-key-controls [data-testid="stFormSubmitButton"] button p {font-size:14px}
+ .shop {gap:9px}.shop b {font-size:16px}.amount {font-size:18px}
+ .plan {min-height:337px}
+}
+@media(max-width:740px){
+ .hero h1,.details {max-width:100%}
+ .hero img {display:none}
+ .brand {font-size:19px;gap:7px}.brand img {width:32px}
+ .st-key-masthead button {padding-inline:5px}
+ .st-key-masthead button p {font-size:13px}
+ .parts-heading {font-size:20px}
+ .stMainBlockContainer {padding:14px}
+}
+@media(max-width:640px) {
+ .st-key-controls:not(.st-key-dashboard *) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(5)) {
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px
+ }
+ .st-key-controls [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(5)) > [data-testid="stColumn"] {min-width:0;width:100%}
+ .st-key-controls [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(5)) > [data-testid="stColumn"]:first-child {grid-column:1/-1}
+ .st-key-kinds {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-bottom:8px}
+ .st-key-kinds button {width:100%;padding-inline:2px;gap:4px}
+ .st-key-kinds [data-testid="stElementContainer"] {width:100%}
+ .st-key-kinds button p {font-size:12px}
+ .st-key-masthead:has(.fresh) [data-testid="stElementContainer"]:has(.fresh) {order:3;flex-basis:100%}
+ .st-key-masthead .fresh {text-align:left}
+ .plan {min-height:0}
+ .st-key-budget_inputs [data-testid="stHorizontalBlock"] {flex-wrap:nowrap;gap:8px}
+ .st-key-budget_inputs [data-testid="stColumn"] {min-width:0;flex:1 1 0}
+ [class*="st-key-offer_"] [data-testid="stHorizontalBlock"] {display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ [class*="st-key-offer_"] [data-testid="stColumn"] {min-width:0;width:100%}
+ [class*="st-key-offer_"] [data-testid="stColumn"]:first-child {grid-column:1/-1}
+ [class*="st-key-offer_build_"] [data-testid="stColumn"]:nth-child(2) {grid-column:1/-1}
+ [class*="st-key-offer_build_"] .amount {display:inline-block;margin-right:10px}
+ [class*="st-key-offer_build_"] .amount + .sub {display:inline}
+ .metrics {gap:12px;margin-top:15px;justify-content:space-between}
+ .metrics small {font-size:12px}.metrics b {font-size:16px}
+ .hero {padding:17px}
 }
