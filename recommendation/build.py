@@ -1,7 +1,7 @@
 """Budget-constrained selection from audited component offers."""
 from bisect import bisect_right
 from dataclasses import dataclass
-from math import log2
+from math import isfinite, log2
 
 from recommendation.cpu import top_three
 from recommendation.motherboard import supports
@@ -39,10 +39,22 @@ class Part:
     offer: dict
     specs: dict
     utility: float
+    estimate: int | None = None
+    estimate_source: str = "unavailable"
+    error_pct: float | None = None
 
     @property
     def price(self):
         return int(self.offer["price_pkr"])
+
+    @property
+    def bonus(self):
+        """A positive model gap earns at most one point per part."""
+        if not self.estimate or self.offer["condition"] == "used":
+            return 0.0
+        # Family MAPE is a scale for the gap, not an individual confidence interval.
+        gap = max(0.0, 1 - self.price / self.estimate)
+        return min(1.0, gap / max(0.10, (self.error_pct or 25) / 100))
 
 
 def utility(kind, spec, usage):
@@ -81,10 +93,17 @@ def candidates(kind, advisor, usage, hidden, allow_used):
         if spec:
             score = utility(kind, spec, usage)
             if score is not None:
-                yield Part(kind, offer, spec, score)
+                estimate, source, error = None, "unavailable", None
+                if hasattr(advisor, "build_estimate"):
+                    brand = offer.get("brand") if kind == "ram" else None
+                    estimate, source, error = advisor.build_estimate(offer["model"], brand)
+                    if estimate is None or not isfinite(estimate) or estimate <= 0:
+                        estimate, source, error = None, "unavailable", None
+                yield Part(kind, offer, spec, score, estimate, source, error)
 
 
-def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used=True, motherboard=None):
+def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used=True,
+                    motherboard=None, use_ml=True):
     if type(budget) is not int or budget < 1 or type(reserve) is not int or not 0 <= reserve < budget:
         raise ValueError("Enter a positive total budget and a smaller nonnegative reserve in whole PKR.")
     profile = USAGES[usage]
@@ -97,38 +116,58 @@ def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used
     if missing:
         raise ValueError("No eligible offers for " + ", ".join(missing) + ". Check hidden offers and condition filters.")
 
+    baseline, minimum = _optimize(pools, budget, reserve, False)
+    baseline_cost = sum(p.price for p in baseline.values())
+    chosen = baseline
+    if use_ml and baseline:
+        chosen, _ = _optimize(pools, baseline_cost + reserve, reserve, True)
+    return dict(parts=chosen, subtotal=sum(p.price for p in chosen.values()), minimum=minimum,
+                budget=budget, reserve=reserve, usage=usage, use_ml=use_ml,
+                baseline_subtotal=baseline_cost,
+                changed=[k for k, p in chosen.items() if p.offer["product_url"] != baseline[k].offer["product_url"]],
+                performance_delta=sum(p.utility for p in chosen.values()) - sum(p.utility for p in baseline.values()))
+
+
+def _optimize(pools, budget, reserve, use_ml):
+    def score(part):
+        return part.utility + (part.bonus if use_ml else 0)
+
     # Keep only graphics/storage pairs that improve on every cheaper pair.
     pairs = [(s, g) if g else (s,) for s in pools["ssd"] for g in pools.get("gpu", [None])]
     frontier, costs = [], []
     best = float("-inf")
     for pair in sorted(pairs, key=lambda p: sum(x.price for x in p)):
-        score = sum(x.utility for x in pair)
-        if score > best:
+        pair_score = sum(score(x) for x in pair)
+        if pair_score > best:
             frontier.append(pair)
             costs.append(sum(x.price for x in pair))
-            best = score
+            best = pair_score
 
     minimum, winner = None, None
     boards = sorted(pools["motherboard"], key=lambda part: part.price)
     for cpu in pools["cpu"]:
-        # A board contributes its price and compatibility, without an artificial benchmark.
-        options = {ddr: next((b for b in boards if supports(b.specs, cpu.specs, ddr)), None)
-                   for ddr in MEMORY[cpu.specs["socket"]]}
+        # In assisted mode a higher price can buy a better estimated value.
+        # Retain only compatible boards that improve on all cheaper ones.
+        options = {ddr: [] for ddr in MEMORY[cpu.specs["socket"]]}
+        for board in boards:
+            ddr = board.specs["ddr"]
+            if ddr not in options or not supports(board.specs, cpu.specs, ddr):
+                continue
+            choices = options[ddr]
+            if not choices or score(board) > score(choices[-1]):
+                choices.append(board)
         for ram in pools["ram"]:
-            board = options.get(ram.specs["ddr"])
-            if board is None:
-                continue
-            fixed = cpu.price + board.price + ram.price + reserve
-            minimum = min(minimum or fixed + costs[0], fixed + costs[0])
-            index = bisect_right(costs, budget - fixed) - 1
-            if index < 0:
-                continue
-            parts = (cpu, board, ram, *frontier[index])
-            rank = (sum(x.utility for x in parts), -sum(x.price for x in parts))
-            if winner is None or rank > winner[0]:
-                winner = rank, parts
+            for board in options.get(ram.specs["ddr"], ()):
+                fixed = cpu.price + board.price + ram.price + reserve
+                minimum = min(minimum or fixed + costs[0], fixed + costs[0])
+                index = bisect_right(costs, budget - fixed) - 1
+                if index < 0:
+                    continue
+                parts = (cpu, board, ram, *frontier[index])
+                rank = (sum(score(x) for x in parts), -sum(x.price for x in parts))
+                if winner is None or rank > winner[0]:
+                    winner = rank, parts
     if minimum is None:
         raise ValueError("No eligible motherboard matches both CPU and desktop memory.")
     chosen = {p.kind: p for p in winner[1]} if winner else {}
-    return dict(parts=chosen, subtotal=sum(p.price for p in chosen.values()), minimum=minimum,
-                budget=budget, reserve=reserve, usage=usage)
+    return chosen, minimum

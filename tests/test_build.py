@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from recommendation.build import recommend_build
+from recommendation.engine import CpuAdvisor
 
 
 def catalog():
@@ -67,3 +68,35 @@ def test_integrated_graphics_and_invalid_reserve():
     assert result["parts"]["cpu"].offer["model"] == "AMD Ryzen 5 7600"
     with pytest.raises(ValueError, match="reserve"):
         recommend_build(data, 100, "Programming", reserve=100)
+
+
+def test_ml_value_can_change_a_close_choice_without_raising_the_total():
+    data = catalog()
+    cpu = data["cpu"]
+    cpu.specs["fast"]["blender_score"] = 201
+    data["cpu"] = CpuAdvisor(cpu.listings, lambda n: 60 if n != "fast" else 50,
+                             cpu.specs.values())
+    original = recommend_build(data, 130, "Gaming", reserve=10, allow_used=False, use_ml=False)
+    assisted = recommend_build(data, 130, "Gaming", reserve=10, allow_used=False)
+    assert original["parts"]["cpu"].offer["model"] == "fast"
+    assert assisted["parts"]["cpu"].bonus == 1
+    assert assisted["changed"] == ["cpu"]
+    assert -1 < assisted["performance_delta"] < 0
+    assert assisted["subtotal"] == 100 < assisted["baseline_subtotal"] == original["subtotal"]
+    assert assisted["minimum"] == original["minimum"]
+
+
+def test_no_bonus_for_used_or_missing_prices_and_no_overspending():
+    data = catalog()
+    gpu = data["gpu"]
+    gpu.build_estimate = lambda name, brand: (999999, "general", 16)
+    result = recommend_build(data, 120, "Gaming")
+    assert result["parts"]["gpu"].bonus == 0
+    assert result["parts"]["ram"].bonus == 0
+    assert not result["changed"]
+    cpu = data["cpu"]
+    cpu.specs["fast"]["blender_score"] = 200
+    cpu.build_estimate = lambda n, brand: (1000 if n == "fast" else 30, "general", 20)
+    result = recommend_build(data, 200, "Gaming")
+    assert result["parts"]["cpu"].price == 30
+    assert result["subtotal"] == result["baseline_subtotal"]
