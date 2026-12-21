@@ -52,7 +52,8 @@ def aggregate(lines, names):
                    blender_score=round(median(values), 3))
 
 
-def main():
+def benchmark_archive():
+    EXTERNAL.mkdir(parents=True, exist_ok=True)
     archive = EXTERNAL / "blender.zip"
     if not archive.exists():
         tmp = archive.with_suffix(".part")
@@ -65,6 +66,11 @@ def main():
             if z.testzip():
                 raise ValueError("Damaged Blender archive")
         tmp.replace(archive)
+    return archive
+
+
+def main():
+    archive = benchmark_archive()
     with (DATA / "processed/cpu_models.csv").open(encoding="utf-8-sig") as source:
         names = {r["model"] for r in csv.DictReader(source)}
     with archive.open("rb") as file:

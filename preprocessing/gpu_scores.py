@@ -7,7 +7,7 @@ import re
 from statistics import median
 from zipfile import ZipFile
 
-from preprocessing.blender import EXTERNAL, SCENES
+from preprocessing.blender import EXTERNAL, SCENES, benchmark_archive
 from preprocessing.training import VERSION
 
 BACKEND = {"RTX": "OPTIX", "GTX": "CUDA", "RX": "HIP", "ARC": "ONEAPI"}
@@ -54,7 +54,7 @@ def run_score(scenes):
 
 def main():
     runs = defaultdict(list)
-    with ZipFile(EXTERNAL / "blender.zip") as archive:
+    with ZipFile(benchmark_archive()) as archive:
         member, = [n for n in archive.namelist() if n.endswith(".jsonl")]
         with archive.open(member) as stream:
             for line in stream:

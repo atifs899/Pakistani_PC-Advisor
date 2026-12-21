@@ -3,7 +3,6 @@
 import argparse
 import csv
 from datetime import datetime, timezone
-from pathlib import Path
 import re
 import time
 from urllib.parse import urljoin
@@ -12,6 +11,7 @@ from urllib.robotparser import RobotFileParser
 import requests
 from bs4 import BeautifulSoup
 
+from pipeline import HOME
 from scrapers.stores.cpu import CATALOGS, parse_page
 
 AGENT = "PCSearchAdviser/0.1"
@@ -86,7 +86,7 @@ def main(component="cpu", catalogs=CATALOGS):
     if args.pages < 1:
         parser.error("--pages must be positive")
     stores = catalogs if "all" in args.stores else dict.fromkeys(args.stores)
-    output = Path(__file__).resolve().parents[1] / "data" / "raw"
+    output = HOME / "data" / "raw"
     output.mkdir(parents=True, exist_ok=True)
     failed = False
     for store in stores:

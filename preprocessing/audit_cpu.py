@@ -3,13 +3,13 @@
 import csv
 import re
 from collections import Counter, defaultdict
-from pathlib import Path
 from statistics import median
 from urllib.parse import unquote, urlsplit
 
+from pipeline import HOME
 from scrapers.stores.cpu import CATALOGS
 
-DATA = Path(__file__).resolve().parents[1] / "data"
+DATA = HOME / "data"
 
 
 def model(text):

@@ -3,7 +3,6 @@ import argparse
 import csv
 import hashlib
 import json
-from pathlib import Path
 
 import joblib
 import numpy as np
@@ -12,8 +11,9 @@ import sklearn
 from ml.base import candidates
 from ml.components import COMPONENTS
 from ml.evaluate import evaluate
+from pipeline import HOME
 
-MODELS = Path(__file__).resolve().parents[1] / "models"
+MODELS = HOME / "models"
 
 
 def train(component, folder=MODELS):
