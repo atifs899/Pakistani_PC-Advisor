@@ -129,6 +129,19 @@ def test_board_search(app):
     assert len(app.get("link_button")) == 1
 
 
+def test_auto_reserve_can_be_overridden_and_cleared(app):
+    assert app.number_input(key="build_reserve").value is None
+    app.number_input(key="build_budget").set_value(350000).run()
+    assert len(app.get("link_button")) == 5
+    assert "Auto reduced" in app.warning[0].value
+    app.number_input(key="build_reserve").set_value(50000).run()
+    assert "Parts fit" in app.warning[0].value and not app.get("link_button")
+    app.number_input(key="build_reserve").set_value(0).run()
+    assert len(app.get("link_button")) == 5 and not app.warning
+    app.number_input(key="build_reserve").set_value(None).run()
+    assert "Auto reduced" in app.warning[0].value
+
+
 def test_combined_build_budget_and_replacement(app):
     assert app.session_state["category"] == "build"
     assert app.button[0].key == "category_build"

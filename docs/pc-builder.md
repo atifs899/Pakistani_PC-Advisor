@@ -1,9 +1,12 @@
 # PC builder
 
 Open **PC builder** beside the five component searches. The controls recalculate
-automatically. The initial Rs. 300,000 budget and Rs. 50,000 allowance are
-editable examples. Set the allowance to your actual estimate for the PSU, case, cooler, fees and any other unpriced items. Use zero for a parts-only
-budget. The builder does not fetch prices for those items.
+automatically. A blank reserve sets aside one sixth of the budget rounded down,
+capped at Rs. 50,000. If necessary, Auto reduces that allowance to leave room
+for the cheapest eligible combination. For example, at Rs. 75,000 with a
+Rs. 65,489 parts minimum, Auto leaves Rs. 9,511 for extras. Enter a fixed
+reserve to protect your own estimate, or zero for parts only. The builder
+does not price the PSU, case, cooling or fees. Check these separately.
 
 Run the component pipelines described in the README before opening the builder.
 It reads the local audit and coverage files through the existing advisers.
@@ -98,7 +101,9 @@ exclusions in the corresponding component tab.
 
 ## Platform limits
 
-Only one- or two-module desktop kits with a known DDR generation qualify.
+Desktop DIMMs must have a known DDR generation. The builder excludes known
+kits above two sticks. When the count is missing, it uses the advertised total
+capacity and asks you to verify the number of sticks and slots.
 The planner uses DDR4 on AM4 and LGA1200, DDR5 on AM5 and LGA1851, and either
 generation on LGA1700 depending on the board. Verify the exact CPU support list,
 BIOS, DIMM slots, supported speeds and profiles before purchase. The storage

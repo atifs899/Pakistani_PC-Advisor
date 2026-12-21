@@ -47,6 +47,8 @@ def part_card(part, hidden, use_ml):
             st.html(f'<details class="listing"><summary>Retailer title</summary>{escape(row["raw_product_name"])}</details>')
         if row.get("inferred"):
             st.caption("Check the SSD specifications. Some details come from other listings in this series.")
+        if kind == "ram" and part.specs["modules"] == "unknown":
+            st.caption("Stick count unknown. Confirm the number of sticks and available motherboard slots before buying.")
 
 
 def builder(load):
@@ -56,16 +58,18 @@ def builder(load):
         settings, summary = st.columns([.94, 1.46], gap="medium")
     with settings.container(key="controls"):
         st.html('<div class="setup-title">Build settings</div>')
-        previous = st.session_state.get("build_settings", ("Gaming", 300000, 50000, True))
+        previous = st.session_state.get("build_settings", ("Gaming", 300000, None, True))
         usage = st.selectbox("Main use", list(USAGES), index=list(USAGES).index(previous[0]), key="build_usage")
         with st.container(key="budget_inputs"):
             middle, right = st.columns(2, gap="small")
         budget = middle.number_input("Budget (PKR)", min_value=1, step=5000,
                                      value=previous[1], key="build_budget")
+        if "build_reserve" not in st.session_state:
+            st.session_state.build_reserve = previous[2]
         reserve = right.number_input("Reserve (PKR)", min_value=0, step=5000,
-                                     value=previous[2], key="build_reserve")
-        st.caption("Reserve covers the power supply, case, cooling "
-                   "and fees. Use zero if already covered.")
+                                     value=None, key="build_reserve", placeholder="Auto")
+        st.caption("Leave reserve blank for Auto, enter a fixed amount for the power supply, "
+                   "case, cooling and fees, or use zero for parts only.")
         boards = load("motherboard")
         options = ["Automatic"] + sorted(n for n in boards.names if boards.specs[n]["ddr"] != "Unknown")
         last = st.session_state.get("pinned_board")
@@ -97,17 +101,27 @@ def builder(load):
         summary.error(str(exc))
         return
     parts = result["parts"]
+    automatic = reserve is None
+    reserve = result["reserve"]
     if not parts:
         minimum = result["minimum"]
+        floor = minimum - reserve
         summary.html(f"""<section class="plan">
             <img class="tower" alt="" src="{TOWER}">
             <div class="eyebrow">MINIMUM BUDGET</div>
             <h1>{escape(usage)} PC</h1>
             <div class="plan-spec">With your current filters</div>
             <div class="plan-total">{price(minimum)}</div>
-            <div class="plan-limit">Includes your {price(reserve)} reserve</div>
+            <div class="plan-limit">{price(floor)} in parts + {price(reserve)} reserve</div>
         </section>""")
-        summary.warning(f'You are {price(minimum - budget)} short. Adjust your budget or try a different motherboard or usage profile.')
+        if floor <= budget:
+            summary.warning(f"Parts fit with up to {price(budget - floor)} reserved. "
+                            "Clear the reserve field for Auto or lower your fixed reserve.")
+        else:
+            summary.warning(f"Even with zero reserve, you need {price(floor - budget)} more for parts. "
+                            f"This profile requires at least {profile.min_ram} GB RAM and "
+                            f"{profile.min_storage} GB storage."
+                            + (f" GPU minimum is {profile.min_vram} GB VRAM." if profile.min_vram else ""))
         return
     subtotal = result["subtotal"]
     socket = parts["cpu"].specs["socket"]
@@ -128,10 +142,16 @@ def builder(load):
         </div>
         <div class="breakdown">
           <div><small>Parts subtotal</small><b>{price(subtotal)}</b></div>
-          <div><small>Reserve</small><b>{price(reserve)}</b></div>
+          <div><small>{"Auto reserve" if automatic else "Reserve"}</small><b>{price(reserve)}</b></div>
           <div><small>Left over</small><b>{price(remaining)}</b></div>
         </div>
     </section>""")
+    if reserve < result["target_reserve"]:
+        summary.warning(f"Auto reduced the reserve to {price(reserve)} to fit the parts. "
+                        "Power supply, case, cooling and fees may exceed this amount.")
+    elif automatic:
+        summary.caption("Auto sets aside one sixth of your budget up to Rs. 50,000. "
+                        "Check actual costs for the power supply, case, cooling and fees.")
     st.html(f'<div class="parts-heading">Recommended parts <span>{len(parts)}</span></div>')
     count = sum(p.estimate is not None for p in parts.values())
     if not count:
