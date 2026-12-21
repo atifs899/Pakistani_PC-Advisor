@@ -107,6 +107,32 @@ def test_only_office_caps_cpu_performance():
         assert (faster > slower) == (name != "Office & study")
 
 
+@pytest.mark.parametrize("usage, floor", [("Gaming", 100), ("Programming", 70)])
+@pytest.mark.parametrize("use_ml", [False, True])
+def test_storage_fallback_and_upgrade_after_reserve(usage, floor, use_ml):
+    data = catalog()
+    ssd = data["ssd"]
+    for size, price in [(240, 1), (256, 5), (1024, 15)]:
+        name = str(size)
+        ssd.specs[name] = dict(ssd.specs["drive"], capacity_gb=size)
+        ssd.listings.append(dict(ssd.listings[0], model=name, price_pkr=price, product_url=name))
+    # A competing gaming CPU upgrade must not keep the build on 256 GB.
+    cpu = data["cpu"]
+    cpu.specs["fast"]["blender_score"] = 500
+    cpu.listings[1]["price_pkr"] = 35
+
+    def build(parts_budget, hidden=()):
+        return recommend_build(data, parts_budget + 10, usage, reserve=10, use_ml=use_ml, hidden=hidden)
+
+    assert not build(floor - 6)["parts"]
+    for offset, size in [(-5, 256), (-1, 256), (0, 512), (50, 1024)]:
+        result = build(floor + offset)
+        assert result["minimum"] == floor + 5
+        assert result["parts"]["ssd"].specs["capacity_gb"] == size
+    assert build(floor, {"drive10"})["parts"]["ssd"].specs["capacity_gb"] == 256
+    assert build(floor + 50, {"drive10", "drive12", "1024"})["parts"]["ssd"].specs["capacity_gb"] == 256
+
+
 def test_recalculate_after_exclusions():
     result = recommend_build(catalog(), 120, "Gaming", hidden={"drive10"}, allow_used=False)
     assert result["parts"]["ssd"].price == 12

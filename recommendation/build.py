@@ -23,13 +23,14 @@ class Usage:
     ram_target: int
     storage_target: int
     cpu_score_cap: int | None = None
+    preferred_storage: int | None = None
 
 
 USAGES = {
-    "Gaming": Usage("Prioritize graphics and a balanced CPU.", (30, 52, 10, 8), 8, 480, 4, 32, 2000),
+    "Gaming": Usage("Prioritize graphics and a balanced CPU.", (30, 52, 10, 8), 8, 256, 4, 32, 2000, preferred_storage=512),
     "Video editing": Usage("Favor memory and working space for footage.", (31, 26, 23, 20), 16, 500, 6, 64, 4000),
     "3D rendering": Usage("Prioritize GPU rendering and video memory.", (20, 57, 16, 7), 16, 480, 8, 64, 2000),
-    "Programming": Usage("Favor CPU and RAM for builds and multitasking.", (50, 0, 32, 18), 8, 480, 0, 64, 2000),
+    "Programming": Usage("Favor CPU and RAM for builds and multitasking.", (50, 0, 32, 18), 8, 256, 0, 64, 2000, preferred_storage=512),
     "Office & study": Usage("Keep costs down with integrated graphics.", (40, 0, 35, 25), 8, 240, 0, 16, 512, cpu_score_cap=150),
 }
 
@@ -131,6 +132,15 @@ def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used
         minimum = parts_floor + reserve
         if parts_floor <= budget:
             baseline, minimum = _optimize(pools, budget, reserve, False)
+    # Keep the true minimum for budget messages. Once a larger drive fits,
+    # both rankings must use that tier, even if a smaller drive frees GPU money.
+    if baseline and profile.preferred_storage:
+        larger = [s for s in pools["ssd"] if int(s.specs["capacity_gb"]) >= profile.preferred_storage]
+        if larger:
+            preferred = dict(pools, ssd=larger)
+            upgraded, _ = _optimize(preferred, budget, reserve, False)
+            if upgraded:
+                pools, baseline = preferred, upgraded
     baseline_cost = sum(p.price for p in baseline.values())
     chosen = baseline
     if use_ml and baseline:
