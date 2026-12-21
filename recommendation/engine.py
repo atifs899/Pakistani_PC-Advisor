@@ -1,5 +1,6 @@
 """Component recommendations from audited retailer offers and local model estimates."""
 from collections import defaultdict
+from functools import lru_cache
 
 from ml.components.ram import brand_key
 from ml.predict import UnknownModel, load_predictor
@@ -18,6 +19,19 @@ class Advisor:
         self.predict = predict
         self.names = {row["model"] for row in listings if row["model"]}
         self.specs = {r["model"]: r for r in coverage}
+        # Cache only stable catalog estimates, never a user's price, budget or exclusions.
+        self.build_estimate = lru_cache(maxsize=2048)(self._build_estimate)
+
+    def _build_estimate(self, model, brand=None):
+        """Reuse component search routing, including RAM and SSD fallbacks."""
+        try:
+            amount, source = self._estimate(model, brand)
+        except (ValueError, OverflowError):
+            return None, "unavailable", None
+        if not amount or amount <= 0:
+            return None, "unavailable", None
+        predictor = self.predict if source == "general" else getattr(self, source + "_predict")
+        return amount, source, getattr(predictor, "family_mape_pct", None)
 
     @classmethod
     def load(cls):

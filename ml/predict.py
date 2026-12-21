@@ -46,6 +46,9 @@ def load_predictor(component, folder=MODELS):
             raise ValueError("Estimate outside usable price range")
         return round(price)
 
+    # Older CPU artifacts predate percentage metrics.
+    metrics = meta.get("metrics", {}).get("family", {}).get(meta.get("winner"), {})
+    predict.family_mape_pct = metrics.get("mape_pct")
     return predict
 
 
