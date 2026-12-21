@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from recommendation.build import recommend_build
+from recommendation.build import USAGES, recommend_build
 from recommendation.engine import CpuAdvisor
 
 
@@ -47,6 +47,38 @@ def test_pinned_board_is_required():
         recommend_build(data, 200, "Gaming", motherboard="wrong board")
     result = recommend_build(data, 200, "Gaming", motherboard="board")
     assert result["parts"]["motherboard"].offer["model"] == "board"
+
+
+@pytest.mark.parametrize("usage", USAGES)
+@pytest.mark.parametrize("use_ml", [True, False])
+def test_automatic_reserve_at_compatible_floor(usage, use_ml):
+    data = catalog()
+    data["ram"].specs["kit"]["modules"] = "unknown"
+    floor = 100 if USAGES[usage].min_vram else 70
+    for extra in (-1, 0, 1, 50):
+        budget = floor + extra
+        result = recommend_build(data, budget, usage, reserve=None, use_ml=use_ml)
+        assert bool(result["parts"]) == (extra >= 0)
+        assert result["reserve"] == min(budget // 6, max(0, extra))
+        assert result["minimum"] == floor + result["reserve"]
+        assert result["subtotal"] + result["reserve"] <= budget
+    fixed = recommend_build(data, floor, usage, reserve=1, use_ml=use_ml)
+    assert not fixed["parts"] and fixed["minimum"] == floor + 1
+
+
+def test_office_can_step_down_to_8gb_desktop_memory():
+    data = catalog()
+    ram = data["ram"]
+    ram.specs["basic"] = dict(ram.specs["kit"], capacity_gb=8, modules="unknown")
+    ram.listings.append(dict(ram.listings[-1], model="basic", product_url="basic", price_pkr=10))
+    office = "Office & study"
+    assert recommend_build(data, 60, office, reserve=None)["parts"]["ram"].specs["capacity_gb"] == 8
+    assert recommend_build(data, 100, office, reserve=None)["parts"]["ram"].specs["capacity_gb"] == 16
+    assert not recommend_build(data, 60, "Programming", reserve=None)["parts"]
+    assert not recommend_build(data, 60, office, reserve=None, hidden={"basic"})["parts"]
+    for form, count in [("DIMM", "4"), ("SO-DIMM", "unknown"), ("Unspecified", "unknown")]:
+        ram.specs["basic"].update(form_factor=form, modules=count)
+        assert not recommend_build(data, 60, office, reserve=None)["parts"]
 
 
 def test_recalculate_after_exclusions():

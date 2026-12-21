@@ -74,7 +74,8 @@ def utility(kind, spec, usage):
         return 0
     elif kind == "ram":
         size = int(spec["capacity_gb"])
-        if spec["form_factor"] == "DIMM" and size >= usage.min_ram and spec["modules"] in {"1", "2"}:
+        # Some desktop listings give total capacity without a stick count.
+        if spec["form_factor"] == "DIMM" and size >= usage.min_ram and spec["modules"] in {"1", "2", "unknown"}:
             return ram * log2(min(size, usage.ram_target))
     elif kind == "ssd":
         size = int(spec["capacity_gb"])
@@ -104,7 +105,9 @@ def candidates(kind, advisor, usage, hidden, allow_used):
 
 def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used=True,
                     motherboard=None, use_ml=True):
-    if type(budget) is not int or budget < 1 or type(reserve) is not int or not 0 <= reserve < budget:
+    automatic = reserve is None
+    if type(budget) is not int or budget < 1 or (
+            not automatic and (type(reserve) is not int or not 0 <= reserve < budget)):
         raise ValueError("Enter a positive total budget and a smaller nonnegative reserve in whole PKR.")
     profile = USAGES[usage]
     kinds = ("cpu", "ram", "ssd", "gpu") if profile.min_vram else ("cpu", "ram", "ssd")
@@ -116,14 +119,24 @@ def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used
     if missing:
         raise ValueError("No eligible offers for " + ", ".join(missing) + ". Check hidden offers and condition filters.")
 
+    if automatic:
+        reserve = min(50000, budget // 6)
+    target_reserve = reserve
     baseline, minimum = _optimize(pools, budget, reserve, False)
+    if automatic and not baseline:
+        # Protect the cheapest compatible set before allocating unpriced extras.
+        parts_floor = minimum - reserve
+        reserve = max(0, budget - parts_floor)
+        minimum = parts_floor + reserve
+        if parts_floor <= budget:
+            baseline, minimum = _optimize(pools, budget, reserve, False)
     baseline_cost = sum(p.price for p in baseline.values())
     chosen = baseline
     if use_ml and baseline:
         chosen, _ = _optimize(pools, baseline_cost + reserve, reserve, True)
     return dict(parts=chosen, subtotal=sum(p.price for p in chosen.values()), minimum=minimum,
                 budget=budget, reserve=reserve, usage=usage, use_ml=use_ml,
-                baseline_subtotal=baseline_cost,
+                baseline_subtotal=baseline_cost, target_reserve=target_reserve,
                 changed=[k for k, p in chosen.items() if p.offer["product_url"] != baseline[k].offer["product_url"]],
                 performance_delta=sum(p.utility for p in chosen.values()) - sum(p.utility for p in baseline.values()))
 
