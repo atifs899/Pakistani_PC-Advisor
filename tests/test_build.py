@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from recommendation.build import USAGES, recommend_build
+from recommendation.build import USAGES, recommend_build, utility
 from recommendation.engine import CpuAdvisor
 
 
@@ -66,19 +66,45 @@ def test_automatic_reserve_at_compatible_floor(usage, use_ml):
     assert not fixed["parts"] and fixed["minimum"] == floor + 1
 
 
-def test_office_can_step_down_to_8gb_desktop_memory():
+@pytest.mark.parametrize("usage", ["Office & study", "Programming", "Gaming"])
+def test_step_down_to_8gb_desktop_memory(usage):
     data = catalog()
     ram = data["ram"]
     ram.specs["basic"] = dict(ram.specs["kit"], capacity_gb=8, modules="unknown")
     ram.listings.append(dict(ram.listings[-1], model="basic", product_url="basic", price_pkr=10))
-    office = "Office & study"
-    assert recommend_build(data, 60, office, reserve=None)["parts"]["ram"].specs["capacity_gb"] == 8
-    assert recommend_build(data, 100, office, reserve=None)["parts"]["ram"].specs["capacity_gb"] == 16
-    assert not recommend_build(data, 60, "Programming", reserve=None)["parts"]
-    assert not recommend_build(data, 60, office, reserve=None, hidden={"basic"})["parts"]
+    budget = 90 if usage == "Gaming" else 60
+    assert recommend_build(data, budget, usage, reserve=None)["parts"]["ram"].specs["capacity_gb"] == 8
+    assert recommend_build(data, 200, usage, reserve=None)["parts"]["ram"].specs["capacity_gb"] == 16
+    assert not recommend_build(data, budget, usage, reserve=None, hidden={"basic"})["parts"]
+    ram.specs["basic"]["capacity_gb"] = 4
+    assert not recommend_build(data, budget, usage)["parts"]
+    ram.specs["basic"]["capacity_gb"] = 8
     for form, count in [("DIMM", "4"), ("SO-DIMM", "unknown"), ("Unspecified", "unknown")]:
         ram.specs["basic"].update(form_factor=form, modules=count)
-        assert not recommend_build(data, 60, office, reserve=None)["parts"]
+        assert not recommend_build(data, budget, usage, reserve=None)["parts"]
+
+
+def test_gaming_entry_configuration_and_creative_minimums():
+    data = catalog()
+    data["ram"].specs["kit"]["capacity_gb"] = 8
+    card = data["gpu"].specs["entry"]
+    card["vram_gb"] = 4
+    assert recommend_build(data, 100, "Gaming")["parts"]["gpu"].specs["vram_gb"] == 4
+    card["vram_gb"] = 3
+    assert not recommend_build(data, 100, "Gaming")["parts"]
+    for usage, vram in [("Video editing", 6), ("3D rendering", 8)]:
+        assert USAGES[usage].min_ram == 16 and USAGES[usage].min_vram == vram
+        assert utility("ram", data["ram"].specs["kit"], USAGES[usage]) is None
+        assert utility("gpu", dict(card, vram_gb=vram - 1), USAGES[usage]) is None
+
+
+def test_only_office_caps_cpu_performance():
+    cpu = catalog()["cpu"].specs["AMD Ryzen 5 7600"]
+    for name in ("Gaming", "Programming", "Office & study"):
+        profile = USAGES[name]
+        faster = utility("cpu", cpu, profile)
+        slower = utility("cpu", dict(cpu, blender_score=150), profile)
+        assert (faster > slower) == (name != "Office & study")
 
 
 def test_recalculate_after_exclusions():

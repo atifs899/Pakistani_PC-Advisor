@@ -22,14 +22,15 @@ class Usage:
     min_vram: int
     ram_target: int
     storage_target: int
+    cpu_score_cap: int | None = None
 
 
 USAGES = {
-    "Gaming": Usage("Prioritize graphics and a balanced CPU.", (30, 52, 10, 8), 16, 480, 6, 32, 2000),
+    "Gaming": Usage("Prioritize graphics and a balanced CPU.", (30, 52, 10, 8), 8, 480, 4, 32, 2000),
     "Video editing": Usage("Favor memory and working space for footage.", (31, 26, 23, 20), 16, 500, 6, 64, 4000),
     "3D rendering": Usage("Prioritize GPU rendering and video memory.", (20, 57, 16, 7), 16, 480, 8, 64, 2000),
-    "Programming": Usage("Favor CPU and RAM for builds and multitasking.", (50, 0, 32, 18), 16, 480, 0, 64, 2000),
-    "Office & study": Usage("Keep costs down with integrated graphics.", (40, 0, 35, 25), 8, 240, 0, 16, 512),
+    "Programming": Usage("Favor CPU and RAM for builds and multitasking.", (50, 0, 32, 18), 8, 480, 0, 64, 2000),
+    "Office & study": Usage("Keep costs down with integrated graphics.", (40, 0, 35, 25), 8, 240, 0, 16, 512, cpu_score_cap=150),
 }
 
 
@@ -66,7 +67,7 @@ def utility(kind, spec, usage):
         if kind == "cpu":
             if spec["socket"] not in MEMORY or (not gpu and spec["model"] not in INTEGRATED):
                 return None
-            return cpu * log2(min(score, 150) if usage.min_ram == 8 else score)
+            return cpu * log2(min(score, usage.cpu_score_cap) if usage.cpu_score_cap else score)
         vram = int(spec["vram_gb"])
         if gpu and vram >= usage.min_vram:
             return gpu * (.7 * log2(score) + .3 * log2(vram))
