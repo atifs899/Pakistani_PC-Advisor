@@ -6,14 +6,14 @@ import streamlit as st
 
 from recommendation.build import USAGES, recommend_build
 from ui.art import LOGO, uri
-from ui.catalog import STORES, offer_link, price, snapshot
+from ui.catalog import STORES, difference, offer_link, price, snapshot
 from ui.views import navigation
 
 
 TOWER = uri(Path(__file__).with_name("tower.svg").read_text(encoding="utf-8"))
 
 
-def part_card(part, hidden):
+def part_card(part, hidden, use_ml):
     row = part.offer
     kind = part.kind
     store = STORES.get(row["store"], row["store"])
@@ -28,7 +28,14 @@ def part_card(part, hidden):
         info, amount, link, change = st.columns([5, 2, 1.7, 1.5], vertical_alignment="center")
         info.html(f"""<div class="shop"><div class="avatar {kind}">{"MB" if kind == "motherboard" else kind.upper()}</div>
                   <div><b>{escape(label)}</b><div class="sub">{escape(detail)} <span class="{status}">{stock}</span></div></div></div>""")
-        amount.html(f'<div class="amount">{price(part.price)}</div>')
+        note = "No ML estimate"
+        if part.estimate:
+            note = (f'{part.estimate_source.title()} ML · {price(part.estimate)}<br>'
+                    f'{difference(part.estimate - part.price)}')
+        amount.html(f'<div class="amount">{price(part.price)}</div><div class="sub">{note}</div>')
+        if use_ml and part.estimate:
+            amount.caption("Used · no bonus" if row["condition"] == "used"
+                           else f"ML bonus +{part.bonus:.2f}")
         url = offer_link(row["product_url"])
         if url:
             link.link_button("View offer", url, width="stretch", key=f"build_link_{kind}")
@@ -66,6 +73,10 @@ def builder(load):
                                 key="build_board", help="Automatic selects the lowest eligible board price for each platform.")
         st.session_state.pinned_board = selected
         used = st.toggle("Include used parts", value=previous[3], key="build_used")
+        use_ml = st.toggle("ML-assisted ranking", value=st.session_state.get("ml_preference", True),
+                           key="build_ml", help="Use estimated prices to help choose between close builds. "
+                           "Turn off to compare with the original performance ranking.")
+        st.session_state.ml_preference = use_ml
         st.session_state.build_settings = usage, budget, reserve, used
     hidden = st.session_state.setdefault("build_hidden", set())
     if hidden and st.button(f"Restore hidden build offers ({len(hidden)})", key="restore_build"):
@@ -81,7 +92,7 @@ def builder(load):
         st.caption("Offers hidden in component searches are also excluded. Restore them in the corresponding tab.")
     try:
         result = recommend_build(advisors, budget, usage, reserve=reserve, hidden=blocked, allow_used=used,
-                                 motherboard=None if selected == "Automatic" else selected)
+                                 motherboard=None if selected == "Automatic" else selected, use_ml=use_ml)
     except ValueError as exc:
         summary.error(str(exc))
         return
@@ -106,7 +117,7 @@ def builder(load):
     remaining = budget - subtotal - reserve
     summary.html(f"""<section class="plan">
         <img class="tower" alt="" src="{TOWER}">
-        <div class="eyebrow">YOUR BUILD</div>
+        <div class="eyebrow">{"ML-ASSISTED BUILD" if use_ml else "PERFORMANCE BUILD"}</div>
         <h1>{escape(usage)} PC</h1>
         <div class="plan-spec">{socket} &nbsp; / &nbsp; {ddr} &nbsp; / &nbsp; {graphics}</div>
         <div class="plan-total">{price(subtotal + reserve)}</div>
@@ -122,9 +133,23 @@ def builder(load):
         </div>
     </section>""")
     st.html(f'<div class="parts-heading">Recommended parts <span>{len(parts)}</span></div>')
+    count = sum(p.estimate is not None for p in parts.values())
+    if not count:
+        st.info("No estimates for the selected parts. Their prices come from store listings.")
+    elif not use_ml:
+        st.caption("Performance ranking is active. ML estimates are shown for comparison only.")
+    elif result["changed"]:
+        changed = ", ".join(k.upper() if k != "motherboard" else k for k in result["changed"])
+        saving = result["baseline_subtotal"] - subtotal
+        cost = f"{price(saving)} less" if saving else "the same parts cost"
+        st.info(f"Compared with performance ranking, ML changed {changed} for {cost}. "
+                f"Workload score change {result['performance_delta']:+.2f} points. "
+                f"Estimates available for {count} of {len(parts)} parts.")
+    else:
+        st.caption(f"Both rankings picked the same parts. Estimates available for {count} of {len(parts)} parts.")
     st.caption("Replace recalculates the entire build. Confirm stock, condition and final prices with each store.")
     for kind in kinds:
-        part_card(parts[kind], hidden)
+        part_card(parts[kind], hidden, use_ml)
     with st.expander("Before you buy", expanded=True):
         st.write(f'The board matches {socket} and {ddr}. Confirm that it has a '
                  f'{storage["form_factor"]} {storage["interface"]} connection. '
@@ -140,4 +165,9 @@ def builder(load):
                  "using Blender rendering results, graphics memory, RAM and storage capacity. "
                  "These are approximate priorities, not measured gaming FPS or application speeds.")
         st.write(" · ".join(f"{k.upper()} {w}%" for k, w in zip(("cpu", "gpu", "ram", "ssd"), profile.weights) if w))
-        st.caption("Individual price predictions do not count toward the budget. Untagged condition may include used parts.")
+        st.write("ML ranking first finds the performance build. It then searches within that parts subtotal. "
+                 "Each eligible offer below its estimate earns up to one extra point. The bonus is the "
+                 "percentage gap divided by the model’s average percentage error on held-out groups, "
+                 "with a 10% minimum divisor and a 25% default when the metric is missing.")
+        st.caption("A price gap is not a guaranteed saving. Used parts and missing estimates earn zero bonus. "
+                   "Only store prices count toward the budget. Unknown condition may include used parts.")

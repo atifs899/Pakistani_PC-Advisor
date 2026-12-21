@@ -136,6 +136,12 @@ def test_combined_build_budget_and_replacement(app):
     assert app.warning and not app.get("link_button")
     app.number_input(key="build_budget").set_value(410000).run()
     assert len(app.get("link_button")) == 5
+    assert app.toggle(key="build_ml").value
+    assert any("ML bonus" in c.value for c in app.caption)
+    assert any("4 of 5" in c.value for c in app.caption)
+    app.toggle(key="build_ml").set_value(False).run()
+    assert not any("ML bonus" in c.value for c in app.caption)
+    assert any("Performance ranking" in c.value for c in app.caption)
     app.selectbox(key="build_board").select(CATEGORIES["motherboard"].default).run()
     assert not app.error
     app.button(key="replace_cpu").click().run()
@@ -145,6 +151,7 @@ def test_combined_build_budget_and_replacement(app):
     app.button(key="category_cpu").click().run()
     app.button(key="category_build").click().run()
     assert app.number_input(key="build_budget").value == 410000
+    assert not app.toggle(key="build_ml").value
     app.number_input(key="build_reserve").set_value(410000).run()
     assert app.error and not app.get("link_button")
 
