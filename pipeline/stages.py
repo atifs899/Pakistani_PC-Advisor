@@ -59,7 +59,7 @@ def prepare(home, stage, names, mode, saved):
 
 def execute(stage, steps, log):
     env = dict(os.environ, PC_ADVISER_HOME=str(stage.resolve()), PYTHONIOENCODING="utf-8")
-    with log.open("w", encoding="utf-8") as out:
+    with log.open("a", encoding="utf-8") as out:
         for step in steps:
             label = " ".join(step)
             print("Running", label, flush=True)
