@@ -10,6 +10,20 @@ See the [GPU report](docs/gpu-model.md) and [RAM setup and validation](docs/ram-
 
 See [motherboard setup and validation](docs/motherboard.md) for board search and builder data.
 
+## Refresh the catalog and models
+
+After setup, run this from the project root in PowerShell to collect new
+prices, prepare the five datasets and retrain all eight price models.
+
+```powershell
+.\.venv\Scripts\python.exe -m pipeline.update --all
+```
+
+Use `--prices` for a price refresh, `--train` for training only or `--status`
+to inspect the current files. Add `--component gpu` to limit an update or
+`--check` to test it without publication. Read the [update guide](docs/updates.md)
+for quality checks, reports, offline rebuilds and rollback.
+
 ## Plan a PC
 
 PC Builder opens with **ML-assisted ranking** enabled. It compares store
