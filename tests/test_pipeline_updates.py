@@ -94,6 +94,49 @@ def test_failed_collection_cannot_publish(tmp_path, monkeypatch):
     assert "100" in target.read_text()
 
 
+def test_collection_loss_blocks_before_training_and_records_warnings(tmp_path, monkeypatch):
+    target = catalog(tmp_path)
+    with target.open("a") as file:
+        file.write("second,150\n")
+
+    def collect(stage, steps, log):
+        assert next(steps)[0] == "scrapers.gpu"
+        catalog(stage)
+        log.write_text(">>> scrapers.gpu all --pages 35\nshop: partial catalog, 1 of 2\n"
+                       "shop: 1 listings -> shop.csv\n>>> preprocessing.gpu\naudit 1\n")
+
+    monkeypatch.setattr(update, "execute", collect)
+    assert update.main(["--component", "gpu"], tmp_path) == 1
+    result = report(tmp_path)
+    assert result["state"] == "blocked" and "30%" in result["blocked"][0]
+    assert result["collection_warnings"] == ["shop: partial catalog, 1 of 2"]
+    assert "second" in target.read_text()
+
+
+def test_unmatched_family_cannot_replace_existing_model(tmp_path, monkeypatch):
+    catalog(tmp_path)
+    bundle = model(tmp_path)
+
+    def train(stage, steps, log):
+        model(stage, prediction=100)
+        validation = stage / "models/gpu_validation.csv"
+        validation.write_text(validation.read_text().replace("card,G,", "card,H,"))
+
+    monkeypatch.setattr(update, "execute", train)
+    assert update.main(["--train", "--component", "gpu"], tmp_path) == 1
+    assert "overlap" in report(tmp_path)["blocked"][0]
+    assert bundle.read_text() == "90"
+
+
+@pytest.mark.parametrize("value", ["0", "-20", "NaN", "inf"])
+def test_invalid_market_prices_do_not_publish(tmp_path, monkeypatch, value):
+    target = catalog(tmp_path)
+    monkeypatch.setattr(update, "execute", lambda stage, *_: catalog(stage, value))
+    assert update.main(["--prices", "--component", "gpu"], tmp_path) == 1
+    assert "Invalid" in report(tmp_path)["error"]
+    assert "100" in target.read_text()
+
+
 def test_publication_failure_rolls_back_replaced_files(tmp_path, monkeypatch):
     stage, run = tmp_path / "stage", tmp_path / "run"
     for name in ("a", "b"):
