@@ -7,11 +7,13 @@ from preprocessing.training import PROCESSED, VERSION, read
 
 
 def family(name):
+    """Group variants and VRAM sizes by the base graphics chip number."""
     # Keep Ti, Super, XT and VRAM variants of each base number in one fold.
     return re.match(r"^(?:RTX|GTX|RX|ARC) [AB]?\d+", name)[0]
 
 
 def load():
+    """Check benchmark coverage and derive generation features for GPU regression."""
     rows = read(PROCESSED / "gpu_training.csv")
     for row in rows:
         if (gpu_model(row["model"]) != row["model"] or row["exclusion"]

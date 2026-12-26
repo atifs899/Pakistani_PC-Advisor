@@ -17,6 +17,7 @@ def top_three(rows, unavailable=()):
         groups[row["model"]].append(row)
 
     def order(row):
+        """Break price ties by stock evidence, store and URL for stable rankings."""
         return (int(row["price_pkr"]), row["availability"] != "in_stock",
                 row["store"], row["product_url"])
 
@@ -32,6 +33,7 @@ def top_three(rows, unavailable=()):
 
 
 def display(result):
+    """Print estimate, compatibility and available offers for the CPU command."""
     estimate = result["predicted_pkr"]
     price = f"PKR {estimate:,}" if estimate else "unavailable"
     print(f'{result["model"]} | Estimated price {price} | Socket {result["socket"] or "unknown"}')
@@ -69,6 +71,7 @@ def display(result):
 
 
 def main():
+    """Run one CPU comparison with optional budget and URL exclusions."""
     from recommendation.engine import CpuAdvisor
 
     parser = argparse.ArgumentParser(description="Compare CPU prices and same-socket alternatives.")

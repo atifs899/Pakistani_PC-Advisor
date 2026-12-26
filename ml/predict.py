@@ -30,6 +30,7 @@ def load_predictor(component, folder=MODELS):
     brands = supported(bundle["catalog"]) if component == "ram_brand" else None
 
     def predict(name, *, features=None):
+        """Return positive whole PKR for supported features or raise UnknownModel on missing coverage."""
         if component in {"ssd_series", "ssd_brand"}:
             drive = parse(name)
             if (not drive or (component == "ssd_series" and (drive["brand"], drive["series"]) not in supported_lines)
@@ -53,6 +54,7 @@ def load_predictor(component, folder=MODELS):
 
 
 def predict_price(component, name, *, features=None, folder=MODELS):
+    """Load one component predictor for a single estimate. Reuse load_predictor for batches."""
     return load_predictor(component, folder)(name, features=features)
 
 

@@ -10,6 +10,7 @@ PRICE = FEATURES[-1]
 
 
 def load(folder=PROCESSED):
+    """Cross-check CPU training targets against coverage before computing diagnostics."""
     training = read(folder / "cpu_training.csv")
     coverage = [r for r in read(folder / "cpu_coverage.csv") if not r["exclusion"]]
     index = {r["model"]: r for r in coverage}
@@ -32,6 +33,7 @@ def load(folder=PROCESSED):
 
 
 def price_bounds(prices):
+    """Return the lower and upper interquartile price fences for the analysis."""
     q1, _, q3 = stats.quantiles(prices, method="inclusive")
     margin = 1.5 * (q3 - q1)
     return q1 - margin, q3 + margin
@@ -50,6 +52,7 @@ def leave_one_out(scores, prices):
 
 
 def summary(rows):
+    """Compare score-based CPU predictions with a held-out median baseline."""
     x = [r["blender_score"] for r in rows]
     y = [r[PRICE] for r in rows]
     if len(rows) < 4 or len(set(x)) < 3 or len(set(y)) < 2:
@@ -65,6 +68,7 @@ def summary(rows):
 
 
 def analyze(rows):
+    """Return feature correlations, subgroup metrics, price fences and socket counts."""
     cols = [[r[k] for r in rows] for k in FEATURES]
     matrix = [[stats.correlation(x, y) if len(set(x)) > 1 and len(set(y)) > 1 else None
                for x in cols] for y in cols]

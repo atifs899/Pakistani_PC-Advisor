@@ -7,11 +7,13 @@ from preprocessing.training import PROCESSED, read
 
 
 def family(name):
+    """Group drives by capacity and interface across manufacturers."""
     spec = parse(name)
     return f'{spec["capacity_gb"]}GB {spec["interface"]}'
 
 
 def load():
+    """Validate the shared SSD targets and derive log capacity and product line."""
     rows = read(PROCESSED / "ssd_training.csv")
     for row in rows:
         name = row["model"]
@@ -27,6 +29,7 @@ def load():
 
 
 def component(name, extra=()):
+    """Extend the common SSD feature set with optional brand or series columns."""
     return Component(name, ("capacity_gb", "log_capacity"),
                      ("interface", "form_factor", "generation") + extra,
                      load, normalize, family, log_candidates=True)

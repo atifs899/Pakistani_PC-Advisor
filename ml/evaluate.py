@@ -8,6 +8,7 @@ from ml.base import candidates
 
 
 def evaluate(component, rows):
+    """Return the best regressor by family MAE, fold metrics and held-out predictions."""
     labels = [r["model"] for r in rows]
     families = [component.family(k) for k in labels]
     if len(set(labels)) != len(rows) or len(set(families)) < 3:

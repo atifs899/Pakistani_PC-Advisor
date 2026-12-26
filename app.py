@@ -13,16 +13,19 @@ st.html(Path(__file__).parent / "ui/styles.css")
 
 @st.cache_resource(show_spinner=False)
 def load_advisor(category, revision):
+    """Cache one advisor per category and file revision across Streamlit reruns."""
     return CATEGORIES[category].loader()
 
 
 def current_advisor(key):
+    """Invalidate cached listings and predictors when any registered input changes."""
     sources = CATEGORIES[key].sources
     revision = tuple(p.stat().st_mtime_ns if p.exists() else None for p in sources)
     return load_advisor(key, revision)
 
 
 def main():
+    """Dispatch the current session to PC Builder or a single component search."""
     key = st.session_state.setdefault("category", "build")
     try:
         if key == "build":

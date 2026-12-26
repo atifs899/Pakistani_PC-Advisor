@@ -10,11 +10,13 @@ PROCESSED = DATA / "processed"
 
 
 def read(path):
+    """Read UTF-8 CSV rows as dictionaries, accepting a byte-order mark."""
     with path.open(encoding="utf-8-sig", newline="") as file:
         return list(csv.DictReader(file))
 
 
 def integrate(listings, scores, hardware):
+    """Match CPU prices, benchmark runs and hardware features while recording exclusions."""
     groups = defaultdict(list)
     for row in listings:
         if row["model"]:
@@ -56,6 +58,7 @@ def integrate(listings, scores, hardware):
 
 
 def main():
+    """Write all CPU coverage records and the smaller table eligible for training."""
     rows = read(PROCESSED / "cpu_audit.csv")
     scores = read(EXTERNAL / "blender_scores.csv")
     hardware = specs({r["model"] for r in rows if r["model"]})

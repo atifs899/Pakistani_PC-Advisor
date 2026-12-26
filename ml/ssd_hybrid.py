@@ -10,6 +10,7 @@ from preprocessing.ssd import parse
 
 
 def routes(names, held_out=None):
+    """Derive supported brands and series from the families available for fitting."""
     brands, lines = defaultdict(set), defaultdict(set)
     for name in names:
         group = family(name)
@@ -23,6 +24,7 @@ def routes(names, held_out=None):
 
 
 def tier(name, support):
+    """Prefer a supported series, then a supported brand, then the general SSD fit."""
     brands, lines = support
     spec = parse(name)
     if (spec["brand"], spec["series"]) in lines:
@@ -33,6 +35,7 @@ def tier(name, support):
 
 
 def compare():
+    """Verify shared targets and compare all SSD routes on the same held-out families."""
     runs = {spec.name: validation(spec.name) for spec in DRIVES}
     base = runs["ssd"]
     if any(run.keys() != base.keys() for run in runs.values()):

@@ -16,6 +16,7 @@ SCENES = {"monster", "junkshop", "classroom"}
 
 
 def score(scenes):
+    """Sum three valid single-socket CPU scenes from the same model and release."""
     if not isinstance(scenes, list) or len(scenes) != 3:
         return None
     values, keys = {}, set()
@@ -37,6 +38,7 @@ def score(scenes):
 
 
 def aggregate(lines, names):
+    """Stream benchmark records into medians and run counts by release and CPU."""
     runs = defaultdict(list)
     for line in lines:
         if b"samples_per_minute" not in line:
@@ -53,6 +55,7 @@ def aggregate(lines, names):
 
 
 def benchmark_archive():
+    """Reuse the local Blender ZIP or validate a new download before publishing it."""
     EXTERNAL.mkdir(parents=True, exist_ok=True)
     archive = EXTERNAL / "blender.zip"
     if not archive.exists():
@@ -70,6 +73,7 @@ def benchmark_archive():
 
 
 def main():
+    """Match benchmark results to audited CPUs and record the source archive digest."""
     archive = benchmark_archive()
     with (DATA / "processed/cpu_models.csv").open(encoding="utf-8-sig") as source:
         names = {r["model"] for r in csv.DictReader(source)}

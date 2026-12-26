@@ -12,6 +12,7 @@ from ml.train import MODELS
 
 
 def cpu_details(advisor, result):
+    """Format known processor features without inventing missing specifications."""
     specs = advisor.specs.get(result["model"], {})
     return [f"{specs[key]} {unit}" for key, unit in (
         ("cores", "cores"), ("threads", "threads"), ("boost_ghz", "GHz boost"),
@@ -19,6 +20,7 @@ def cpu_details(advisor, result):
 
 
 def gpu_details(advisor, result):
+    """Show the chip vendor and available Blender release and score."""
     row = advisor.specs.get(result["model"], {})
     details = [{"RTX": "NVIDIA", "GTX": "NVIDIA", "RX": "AMD", "ARC": "Intel"}.get(
         result["model"].split()[0], "Desktop GPU")]
@@ -29,6 +31,7 @@ def gpu_details(advisor, result):
 
 
 def ram_details(advisor, result):
+    """Describe kit layout and flag missing form factor or module count."""
     row = advisor.specs.get(result["model"], {})
     parts = result["model"].split(" MT/s ")[-1].split()
     if parts[0] == "Unspecified":
@@ -41,12 +44,14 @@ def ram_details(advisor, result):
 
 
 def board_details(advisor, result):
+    """Show the platform identifiers needed for motherboard comparisons."""
     spec = advisor.specs[result["model"]]
     return [spec["brand"], spec["socket"], spec["chipset"],
             spec["ddr"] if spec["ddr"] != "Unknown" else "Memory type unconfirmed"]
 
 
 def ssd_details(advisor, result):
+    """Format drive connectivity without displaying an unknown PCIe generation."""
     spec = advisor.specs.get(result["model"], {})
     details = [spec.get("interface", ""), spec.get("form_factor", "")]
     if spec.get("generation") not in ("unknown", "", None):
@@ -56,6 +61,7 @@ def ssd_details(advisor, result):
 
 @dataclass(frozen=True)
 class Category:
+    """Bind an advisor to its controls, display conventions and cache dependencies."""
     label: str
     icon: str
     loader: Callable | None = None
@@ -102,6 +108,7 @@ STORES = {"czone": "Czone", "buyerspk": "BuyersPK", "junaidtech": "JunaidTech",
 
 
 def snapshot(rows):
+    """Format the observation date or date range in Pakistan local time."""
     local = timezone(timedelta(hours=5))
     dates = [datetime.fromisoformat(r["observed_utc"]).astimezone(local).date() for r in rows]
     if not dates:
@@ -114,6 +121,7 @@ def snapshot(rows):
 
 
 def offer_link(url):
+    """Allow HTTPS store links with a hostname and no embedded username."""
     parsed = urlsplit(url)
     if parsed.scheme == "https" and parsed.hostname and not parsed.username:
         return url
@@ -121,10 +129,12 @@ def offer_link(url):
 
 
 def price(amount):
+    """Format a PKR amount while keeping missing estimates distinct from zero."""
     return f"Rs. {amount:,}" if amount is not None else "Unavailable"
 
 
 def difference(amount):
+    """Describe the signed gap between the estimate and the store price."""
     if amount is None:
         return "No comparison"
     if not amount:

@@ -14,6 +14,7 @@ TOWER = uri(Path(__file__).with_name("tower.svg").read_text(encoding="utf-8"))
 
 
 def part_card(part, hidden):
+    """Show a selected offer and allow its URL to be excluded from the next build."""
     row = part.offer
     kind = part.kind
     store = STORES.get(row["store"], row["store"])
@@ -44,6 +45,7 @@ def part_card(part, hidden):
 
 
 def shopping_list(result):
+    """Format a downloadable text summary with store links, dates and separate reserve costs."""
     lines = [f"PC Search Adviser | {result['usage']}", f"Budget {price(result['budget'])}"]
     for part in result["parts"].values():
         row = part.offer
@@ -57,10 +59,12 @@ def shopping_list(result):
 
 
 def reset_reserve():
+    """Clear the fixed amount so the next rerun uses the adaptive reserve."""
     st.session_state.build_reserve = None
 
 
 def builder(load):
+    """Gather session preferences, run the optimizer and explain the selected parts or shortfall."""
     header()
     navigation("build")
     with st.container(key="dashboard"):

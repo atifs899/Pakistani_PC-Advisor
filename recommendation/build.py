@@ -15,6 +15,7 @@ INTEGRATED = {"AMD Ryzen 5 5600G", "AMD Ryzen 7 5700G", "AMD Ryzen 5 7600",
 
 @dataclass(frozen=True)
 class Usage:
+    """Separate workload weights and reward ceilings from hard eligibility limits."""
     description: str
     weights: tuple  # CPU, GPU, RAM, storage
     min_ram: int
@@ -37,6 +38,7 @@ USAGES = {
 
 @dataclass(frozen=True)
 class Part:
+    """Bind a store offer and its utility to an optional price estimate and error scale."""
     kind: str
     offer: dict
     specs: dict
@@ -47,6 +49,7 @@ class Part:
 
     @property
     def price(self):
+        """Return the retailer's listed PKR amount used by the budget constraint."""
         return int(self.offer["price_pkr"])
 
     @property
@@ -60,6 +63,7 @@ class Part:
 
 
 def utility(kind, spec, usage):
+    """Score a component for one workload or return None if it cannot qualify."""
     cpu, gpu, ram, storage = usage.weights
     if kind in ("cpu", "gpu"):
         score = float(spec.get("blender_score") or 0)
@@ -87,6 +91,7 @@ def utility(kind, spec, usage):
 
 
 def candidates(kind, advisor, usage, hidden, allow_used):
+    """Yield the cheapest eligible listing per model after applying exclusions and profile rules."""
     rows = (r for r in advisor.listings if (allow_used or r["condition"] != "used")
             and not set(r["flags"].split("|")) & {"url_model_conflict", "check_price", "price_gap"})
     for offer in top_three(rows, hidden):
@@ -107,6 +112,13 @@ def candidates(kind, advisor, usage, hidden, allow_used):
 
 def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used=True,
                     motherboard=None, use_ml=True):
+    """Choose compatible offers and report costs, minimum spend and ranking changes.
+
+    Budget and reserve are whole PKR. Set reserve=None for an adaptive reserve
+    or reserve=0 for a parts-only budget. An empty parts mapping means the
+    budget is below the compatible minimum. Missing eligible inventory or
+    an invalid request raises ValueError. ML cannot raise the parts subtotal.
+    """
     automatic = reserve is None
     if type(budget) is not int or budget < 1 or (
             not automatic and (type(reserve) is not int or not 0 <= reserve < budget)):
@@ -153,7 +165,9 @@ def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used
 
 
 def _optimize(pools, budget, reserve, use_ml):
+    """Return the best affordable set and the minimum compatible cost including reserve."""
     def score(part):
+        """Apply the capped price bonus only during the assisted pass."""
         return part.utility + (part.bonus if use_ml else 0)
 
     # Keep only graphics/storage pairs that improve on every cheaper pair.

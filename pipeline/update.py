@@ -12,6 +12,7 @@ from pipeline.storage import exclusive, publish, restore, write_json
 
 
 def arguments(argv):
+    """Parse one operation and reject combinations that cannot run safely."""
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_mutually_exclusive_group()
     for mode, help_text in [
@@ -37,6 +38,7 @@ def arguments(argv):
 
 
 def update(home, run, names, args):
+    """Stage one request, validate before publication and retain diagnostics on failure."""
     mode, saved = args.mode, args.from_snapshots
     log = run / "steps.log"
     report = dict(mode=mode, components=names, from_snapshots=saved, check=args.check,
@@ -79,6 +81,7 @@ def update(home, run, names, args):
 
 
 def collection_warnings(log):
+    """Extract scraper messages while omitting ordinary listing-count lines."""
     warnings = []
     collecting = False
     for line in log.read_text(encoding="utf-8").splitlines():
@@ -90,6 +93,7 @@ def collection_warnings(log):
 
 
 def main(argv=None, home=HOME):
+    """Return zero on success and require recovery before a new update can start."""
     args = arguments(argv)
     names = [args.component] if args.component else list(PAGES)
     history = home / "data/updates"

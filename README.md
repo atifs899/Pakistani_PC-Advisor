@@ -174,6 +174,10 @@ tables and local model bundles. It does not require a database server.
 
 ## Project layout
 
+See the [code guide](docs/code-guide.md) to trace a listing from a store
+page to the builder, locate the relevant tests and understand which files
+must survive a cleanup.
+
 | Directory | Purpose |
 | --- | --- |
 | scrapers/stores | Store-specific listing extraction |

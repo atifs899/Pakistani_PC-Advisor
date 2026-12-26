@@ -18,6 +18,7 @@ AGENT = "PCSearchAdviser/0.1"
 
 
 def fetch(session, url):
+    """Read one UTF-8 page, rejecting redirects and non-200 responses."""
     response = session.get(url, timeout=(8, 25), allow_redirects=False)
     if response.status_code != 200:
         raise ValueError(f"HTTP {response.status_code} at {url}")
@@ -25,6 +26,7 @@ def fetch(session, url):
 
 
 def crawl(store, limit, session, catalogs=CATALOGS):
+    """Collect distinct product URLs and warnings within the store's page and robots limits."""
     base = catalogs[store].url
     rules = RobotFileParser()
     robots = fetch(session, urljoin(base, "/robots.txt"))
@@ -79,6 +81,7 @@ def crawl(store, limit, session, catalogs=CATALOGS):
 
 
 def main(component="cpu", catalogs=CATALOGS):
+    """Write one dated CSV per successful store and return a nonzero status on any failure."""
     parser = argparse.ArgumentParser(description=f"Collect {component} listing snapshots in data/raw")
     parser.add_argument("stores", nargs="+", choices=[*catalogs, "all"])
     parser.add_argument("--pages", type=int, default=1, help="maximum pages per store (default 1)")

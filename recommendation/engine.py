@@ -12,9 +12,11 @@ from recommendation.cpu import top_three
 
 
 class Advisor:
+    """Share offer ranking across categories while delegating compatibility and scoring."""
     score_field = "blender_score"
 
     def __init__(self, listings, predict, coverage=()):
+        """Index coverage by model and bind the optional predictor to this catalog."""
         self.listings = listings
         self.predict = predict
         self.names = {row["model"] for row in listings if row["model"]}
@@ -35,6 +37,7 @@ class Advisor:
 
     @classmethod
     def load(cls):
+        """Load audited listings even when coverage or a fitted model is missing."""
         coverage = PROCESSED / f"{cls.component}_coverage.csv"
         try:
             predict = load_predictor(cls.component)
@@ -44,6 +47,7 @@ class Advisor:
                    read(coverage) if coverage.exists() else ())
 
     def _score(self, name, reference):
+        """Return a benchmark score only for comparable hardware and benchmark releases."""
         row = self.specs.get(name, {})
         if (not self.compatible(row, reference) or not reference.get("blender_version")
                 or row.get("blender_version") != reference["blender_version"]
@@ -53,6 +57,7 @@ class Advisor:
         return score if score > 0 else None
 
     def recommend(self, name, *, unavailable=(), budget=None):
+        """Validate the normalized selection and optional whole-PKR spending limit."""
         selected = self.normalize(name)
         if selected not in self.names:
             raise ValueError(f"No exact {self.component.upper()} in the audited catalog for {name!r}")
@@ -62,6 +67,7 @@ class Advisor:
         return self._rank(selected, unavailable, budget)
 
     def _rank(self, selected, unavailable, budget, brand=None):
+        """Build separate exact, similar and value lists after hidden links and budget filters."""
         groups = defaultdict(list)
         listings = self.listings
         if brand:
@@ -101,6 +107,7 @@ class Advisor:
                     value.append(item)
 
         def ranked(items, key):
+            """Sort an alternative group and assign display ranks to its first three entries."""
             return [dict(row, rank=i) for i, row in enumerate(sorted(items, key=key)[:3], 1)]
 
         return dict(model=selected, predicted_pkr=estimate, budget_pkr=budget,
@@ -113,6 +120,7 @@ class Advisor:
 
 
     def _estimate(self, selected, brand):
+        """Keep store offers usable when the catalog lacks an estimate for this model."""
         if self.predict:
             try:
                 return self.predict(selected), "general"
@@ -122,24 +130,29 @@ class Advisor:
 
 
 class CpuAdvisor(Advisor):
+    """Compare processors on a known shared socket."""
     component = "cpu"
     normalize = staticmethod(model)
 
     @staticmethod
     def compatible(row, reference):
+        """Require a confirmed socket on the reference processor and a matching candidate."""
         return bool(reference.get("socket")) and row.get("socket") == reference["socket"]
 
 
 class GpuAdvisor(Advisor):
+    """Compare graphics cards without reducing the selected memory capacity."""
     component = "gpu"
     normalize = staticmethod(gpu_model)
 
     @staticmethod
     def compatible(row, reference):
+        """Require known VRAM and at least the reference card's capacity."""
         return int(row.get("vram_gb") or 0) >= int(reference.get("vram_gb") or 0) > 0
 
 
 class RamAdvisor(Advisor):
+    """Rank comparable memory configurations with optional brand-specific offers."""
     component = "ram"
     normalize = staticmethod(ram_model)
     score_field = "speed_mt"
@@ -147,6 +160,7 @@ class RamAdvisor(Advisor):
 
     @classmethod
     def load(cls):
+        """Attach the brand predictor when available, keeping the general fallback."""
         advisor = super().load()
         try:
             advisor.brand_predict = load_predictor("ram_brand")
@@ -155,10 +169,12 @@ class RamAdvisor(Advisor):
         return advisor
 
     def configurations(self, brand=None):
+        """Return listing keys optionally restricted to one retailer-reported brand."""
         return {r["model"] for r in self.listings if r["model"] and
                 (not brand or r.get("brand") == brand)}
 
     def recommend(self, name, *, unavailable=(), budget=None, brand=None):
+        """Validate a brand and configuration together before ranking offers."""
         if not brand:
             return super().recommend(name, unavailable=unavailable, budget=budget)
         selected = self.normalize(name)
@@ -169,6 +185,7 @@ class RamAdvisor(Advisor):
         return self._rank(selected, unavailable, budget, brand)
 
     def _estimate(self, selected, brand):
+        """Use pooled prices when the brand has insufficient training support."""
         if brand and self.brand_predict:
             try:
                 return self.brand_predict(brand_key(selected, brand)), "brand"
@@ -177,6 +194,7 @@ class RamAdvisor(Advisor):
         return super()._estimate(selected, brand)
 
     def _score(self, name, reference):
+        """Compare transfer rates only for matching generation, capacity, format and kit layout."""
         row = self.specs.get(name, {})
         if reference.get("form_factor") not in {"DIMM", "SO-DIMM"}:
             return None

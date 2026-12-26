@@ -11,6 +11,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 @dataclass(frozen=True)
 class Component:
+    """Describe one model's features, target loader, normalization and holdout grouping."""
     name: str
     numeric: tuple[str, ...]  # First feature is the simple regression predictor.
     categorical: tuple[str, ...]
@@ -20,6 +21,7 @@ class Component:
     log_candidates: bool = False
 
     def matrix(self, rows):
+        """Build a validated feature matrix with numeric columns before categorical columns."""
         values = []
         for row in rows:
             numbers = [float(row[k]) for k in self.numeric]
@@ -31,10 +33,12 @@ class Component:
 
 
 def candidates(component):
+    """Create unfitted regressors so scaling and encoding are learned within each fold."""
     n = len(component.numeric)
     categories = list(range(n, n + len(component.categorical)))
 
     def pipeline(regressor, simple=False):
+        """Select the first numeric predictor for simple fits or encode the full schema."""
         columns = [("numeric", StandardScaler(), [0] if simple else list(range(n)))]
         if categories and not simple:
             encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)

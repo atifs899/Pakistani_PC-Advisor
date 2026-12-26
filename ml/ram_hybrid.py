@@ -12,6 +12,7 @@ MIN_FAMILIES = 3
 
 
 def supported(keys, held_out=None):
+    """Find brands with enough distinct configuration families outside the held-out group."""
     groups = defaultdict(set)
     for key in keys:
         group = brand_family(key)
@@ -21,6 +22,7 @@ def supported(keys, held_out=None):
 
 
 def validation(component):
+    """Index the selected model's held-out predictions and observed targets by product."""
     meta = json.loads((MODELS / f"{component}_model.json").read_text(encoding="utf-8"))
     rows = read(MODELS / f"{component}_validation.csv")
     return {r["model"]: (r["family"], float(r["market_price_pkr"]),
@@ -28,6 +30,7 @@ def validation(component):
 
 
 def compare():
+    """Compare general, branded and routed predictions on the same brand prices."""
     general = validation("ram")
     branded = validation("ram_brand")
     values = []

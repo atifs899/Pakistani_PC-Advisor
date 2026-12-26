@@ -10,6 +10,7 @@ LOGO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
 
 
 def chip():
+    """Generate the processor illustration as inline SVG."""
     traces = []
     for side in (-1, 1):
         for i in range(9):
@@ -56,6 +57,7 @@ def chip():
 
 
 def graphics_card():
+    """Generate the graphics card illustration as inline SVG."""
     blades = "".join(f'<path transform="rotate({angle})" d="M0 -12 Q-8 -32 10 -40 '
                      'Q25 -38 29 -29 Q6 -26 7 -11Z" fill="url(#blade)"/>'
                      for angle in range(0, 360, 40))
@@ -80,6 +82,7 @@ def graphics_card():
 
 
 def memory():
+    """Generate the desktop memory illustration as inline SVG."""
     contacts = "".join(f'<path d="M{x} 42v14"/>' for x in range(-153, 155, 5) if abs(x-12) > 5)
     chips = "".join(f'<rect x="{x}" y="-18" width="31" height="48" rx="3"/>'
                     for x in range(-155, 140, 40))
@@ -94,6 +97,7 @@ def memory():
 
 
 def drive():
+    """Generate the solid-state drive illustration as inline SVG."""
     pads = "".join(f'<path d="M151 {y}h22"/>' for y in range(-31, 34, 4) if y != 21)
     chips = "".join(f'<rect x="{x}" y="-31" width="56" height="62" rx="4"/>'
                     for x in (-128, -62, 4))
@@ -109,4 +113,5 @@ def drive():
 
 
 def uri(svg):
+    """Encode an SVG as a self-contained image URL for Streamlit."""
     return "data:image/svg+xml;base64," + b64encode(svg.encode()).decode()

@@ -8,11 +8,13 @@ from pipeline.stages import MODELS
 
 
 def rows(path):
+    """Read exported tables with or without a UTF-8 byte-order mark."""
     with path.open(encoding="utf-8-sig", newline="") as source:
         return list(csv.DictReader(source))
 
 
 def prices(path):
+    """Index unique training targets by key, rejecting empty or nonpositive data."""
     records = rows(path)
     values = {r["model"]: float(r["market_price_pkr"]) for r in records}
     if not values or len(values) != len(records) or not all(
@@ -22,6 +24,7 @@ def prices(path):
 
 
 def catalog(home, name):
+    """Summarize listing eligibility, observation dates and store snapshots."""
     folder = home / "data/processed"
     audit = rows(folder / f"{name}_audit.csv")
     offers = [r for r in audit if r["status"] != "exclude"]
@@ -33,6 +36,7 @@ def catalog(home, name):
 
 
 def inspect_prices(home, stage, names, report):
+    """Record target changes and block excessive coverage loss before training."""
     for name in names:
         info = catalog(stage, name)
         report["catalogs"][name] = info
@@ -52,6 +56,7 @@ def inspect_prices(home, stage, names, report):
 
 
 def validation(home, key):
+    """Read the winner's family holdouts keyed by both model and validation group."""
     folder = home / "models"
     meta = json.loads((folder / f"{key}_model.json").read_text(encoding="utf-8"))
     if meta["component"] != key or not (folder / f"{key}_model.joblib").stat().st_size:
@@ -67,19 +72,23 @@ def validation(home, key):
 
 
 def errors(predictions, targets, keys):
+    """Compute MAE in PKR and MAPE in percent against the supplied reference targets."""
     gaps = [abs(predictions[k][1] - targets[k][0]) for k in keys]
     return dict(mae=mean(gaps), mape_pct=100 * mean(d / targets[k][0] for k, d in zip(keys, gaps)))
 
 
 def training_path(home, key):
+    """Map SSD variants to their shared table and other models to their own targets."""
     return home / "data/processed" / f"{'ssd' if key.startswith('ssd_') else key}_training.csv"
 
 
 def matches(home, key, records):
+    """Check saved validation prices against the active training table."""
     return prices(training_path(home, key)) == {k[0]: v[0] for k, v in records.items()}
 
 
 def inspect_models(home, stage, names, report):
+    """Score both generations on matching keys at current prices and record publication blockers."""
     for name in names:
         for key in MODELS[name]:
             winner, new = validation(stage, key)
@@ -104,6 +113,7 @@ def inspect_models(home, stage, names, report):
 
 
 def status(home, names):
+    """Report local file health and return whether all requested model prices match."""
     healthy = True
     for name in names:
         try:

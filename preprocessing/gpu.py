@@ -11,6 +11,7 @@ from scrapers.gpu import GPU_CATALOGS
 
 
 def gpu_model(title):
+    """Build a chip and VRAM key only when a desktop listing has one unambiguous capacity."""
     chip = chip_name(title)
     if not chip or re.search(r"\b(bundle|prebuilt|laptop|holder|bracket|gaming pc|waterblock)\b", title, re.I):
         return ""
@@ -23,10 +24,12 @@ def gpu_model(title):
 
 
 def inspect(row):
+    """Apply the common listing checks with GPU-specific normalization."""
     return inspect_listing(row, GPU_CATALOGS, gpu_model)
 
 
 def integrate(rows, scores):
+    """Join chip benchmarks to per-capacity targets and retain exclusion reasons."""
     index = {r["chip"]: r for r in scores if r["blender_version"] == VERSION}
     groups = defaultdict(list)
     for row in rows:
@@ -53,6 +56,7 @@ def integrate(rows, scores):
 
 
 def main():
+    """Audit graphics card snapshots and write coverage and training tables."""
     audit = audit_latest("gpu", GPU_CATALOGS, gpu_model)
     write_tables("gpu", audit, list(integrate(audit, read(EXTERNAL / "gpu_scores.csv"))))
 

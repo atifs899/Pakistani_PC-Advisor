@@ -17,6 +17,7 @@ HASHES = {
 
 
 def table(vendor):
+    """Verify a pinned vendor CSV before reading it or saving a new download."""
     path = EXTERNAL / f"{vendor}-cpus.csv"
     if not path.exists():
         response = requests.get(BASE + path.name, timeout=60)
@@ -33,10 +34,12 @@ def table(vendor):
 
 
 def spec_model(title):
+    """Normalize reference CPU names for matching against retail model keys."""
     return model(re.sub(r"\b(i[3579]) processor ", r"\1-", title, flags=re.I))
 
 
 def specs(names):
+    """Gather reference specifications for the requested processor models."""
     result = {}
     for vendor in HASHES:
         intel = vendor == "intel"

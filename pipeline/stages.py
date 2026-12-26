@@ -13,6 +13,7 @@ PREP = {"cpu": ("audit_cpu", "blender", "training"), "gpu": ("gpu_scores", "gpu"
 
 
 def commands(names, mode, saved):
+    """Yield module arguments in dependency order, including hybrid comparison steps."""
     if mode != "train":
         if not saved:
             for name in names:
@@ -32,6 +33,7 @@ def commands(names, mode, saved):
 
 
 def prepare(home, stage, names, mode, saved):
+    """Copy only the inputs needed by this mode into a private working directory."""
     # Never seed a live scrape with earlier snapshots. A missing store must fail.
     data = home / "data"
     for folder in ("external", "processed", "raw"):
@@ -58,6 +60,7 @@ def prepare(home, stage, names, mode, saved):
 
 
 def execute(stage, steps, log):
+    """Run each worker with an isolated catalog root, stopping at the first nonzero exit."""
     env = dict(os.environ, PC_ADVISER_HOME=str(stage.resolve()), PYTHONIOENCODING="utf-8")
     with log.open("a", encoding="utf-8") as out:
         for step in steps:

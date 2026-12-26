@@ -5,10 +5,12 @@ from preprocessing.training import PROCESSED, read
 
 
 def family(name):
+    """Hold out an entire chipset across board brands and product lines."""
     return parse(name)["chipset"]
 
 
 def load():
+    """Validate board identities and derive chipset features for price estimation."""
     rows = read(PROCESSED / "motherboard_training.csv")
     for row in rows:
         spec = parse(row["model"])

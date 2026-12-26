@@ -9,6 +9,7 @@ from preprocessing.training import PROCESSED
 
 
 def scatter(rows, bounds):
+    """Draw CPU prices against benchmark scores with a fitted line in inline SVG."""
     x = [r["blender_score"] for r in rows]
     y = [r[PRICE] for r in rows]
     xmax = ceil(max(x)/100)*100
@@ -20,6 +21,7 @@ def scatter(rows, bounds):
         parts.append(f'<path d="M75 {py}h630" stroke="#dce5ea"/><text x="65" y="{py+5}" text-anchor="end">{ymax*i/5000:g}k</text>')
         parts.append(f'<text x="{75+126*i}" y="352" text-anchor="middle">{xmax*i/5:g}</text>')
     def position(v):
+        """Convert a fitted price on the regression line to SVG coordinates."""
         px, py = 75 + 630*v/xmax, 330 - 300*(slope*v+intercept)/ymax
         return f"{px:.2f} {py:.2f}"
 
@@ -35,6 +37,7 @@ def scatter(rows, bounds):
 
 
 def heatmap(matrix):
+    """Render the feature correlation matrix for the offline CPU report."""
     labels = ["Score", "Cores", "Threads", "Boost", "Year", "PKR"]
     head = "".join(f"<th>{label}</th>" for label in labels)
     body = []
@@ -52,6 +55,7 @@ def heatmap(matrix):
 
 
 def render(rows):
+    """Build a self-contained HTML report from validated CPU observations."""
     matrix, groups, bounds, sockets = analyze(rows)
     full = groups["All models"]
     metrics = "".join(

@@ -10,6 +10,7 @@ from bs4 import BeautifulSoup
 
 @dataclass(frozen=True)
 class Catalog:
+    """Pair a store URL with card selectors and its pagination strategy."""
     url: str
     card: str
     title: str
@@ -56,6 +57,7 @@ CATALOGS = {
 
 
 def clean(tag):
+    """Collapse nested HTML text into a single space-separated string."""
     return " ".join(tag.stripped_strings).strip()
 
 
@@ -84,6 +86,7 @@ def daddu_stock(page):
 
 
 def availability(card, url, stock):
+    """Classify stock evidence separately from the presence of a cart button."""
     states = stock.get(urlsplit(url).path.rsplit("/", 1)[-1])
     if states is not None:
         if len(states) != 1:
@@ -102,6 +105,7 @@ def availability(card, url, stock):
 
 
 def parse_card(card, spec, stock):
+    """Extract a single listing, rejecting ambiguous prices or invalid product links."""
     title = card.select_one(spec.title)
     price = card.select_one(spec.price)
     if not title or not clean(title) or not price:
@@ -129,6 +133,7 @@ def parse_card(card, spec, stock):
 
 
 def parse_page(store, html, catalogs=CATALOGS):
+    """Return parsed cards, the continuation link or count, and extraction warnings."""
     spec = catalogs[store]
     page = BeautifulSoup(html, "html.parser")
     cards = page.select(spec.card)

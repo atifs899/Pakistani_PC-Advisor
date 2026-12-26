@@ -8,6 +8,7 @@ from preprocessing.training import PROCESSED, read
 
 
 def inspect_listing(row, catalogs, normalize, conflict=None):
+    """Preserve the retailer URL and flag conflicts with the title-derived identity."""
     name = row["raw_product_name"]
     key = normalize(name)
     flags = []
@@ -36,6 +37,7 @@ def inspect_listing(row, catalogs, normalize, conflict=None):
 
 
 def audit_latest(component, catalogs, normalize, conflict=None):
+    """Read each configured store's newest snapshot and verify the retailer on every row."""
     audit = []
     for store in catalogs:
         file = max((PROCESSED.parent / "raw").glob(f"{store}_{component}_*.csv"), default=None)
@@ -49,6 +51,7 @@ def audit_latest(component, catalogs, normalize, conflict=None):
 
 
 def write_tables(component, audit, coverage, *, include_audit=True):
+    """Persist coverage and eligible targets, optionally sharing an existing audit."""
     PROCESSED.mkdir(parents=True, exist_ok=True)
     training = [r for r in coverage if not r["exclusion"]]
     for name, records in (("audit", audit), ("coverage", coverage), ("training", training)):

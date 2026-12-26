@@ -18,6 +18,7 @@ SERIES = (
 
 
 def identity(title):
+    """Resolve known brand aliases and return the brand and optional product series."""
     text = re.sub(r"[®™]", "", title.strip())
     text = re.sub(r"^G[ .-]?Skill\b", "G.Skill", text, flags=re.I)
     text = re.sub(r"^Team\s*Group\b", "TeamGroup", text, flags=re.I)

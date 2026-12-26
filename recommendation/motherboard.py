@@ -23,10 +23,12 @@ def supports(board, cpu, ddr):
 
 
 class BoardAdvisor(Advisor):
+    """Rank boards by price within socket and memory constraints."""
     component = "motherboard"
     normalize = staticmethod(normalize)
 
     def recommend(self, name, *, unavailable=(), budget=None):
+        """Rank same-chipset and budget-limited platform alternatives separately."""
         result = super().recommend(name, unavailable=unavailable, budget=budget)
         ref = self.specs.get(result["model"], {})
         if ref.get("ddr") not in {"DDR4", "DDR5"}:
@@ -49,4 +51,5 @@ class BoardAdvisor(Advisor):
         return result
 
     def _score(self, name, reference):
+        """Disable the shared benchmark ranking because boards use platform and price."""
         return None

@@ -13,6 +13,7 @@ DATA = HOME / "data"
 
 
 def model(text):
+    """Extract a canonical CPU name with its variant suffix, or an empty string."""
     text = re.sub(r"[™®]", "", text.upper())
     text = re.sub(r"[-\s‑–]+", " ", text)
     text = re.sub(r"(\dX) 3D\b", r"\g<1>3D", text)
@@ -31,6 +32,7 @@ def model(text):
 
 
 def inspect(row):
+    """Derive CPU identity, packaging and review flags from one raw offer."""
     name, url = row["raw_product_name"], urlsplit(row["product_url"])
     slug = unquote(url.path.rstrip("/").split("/")[-1])
     flags = []
@@ -65,6 +67,7 @@ def inspect(row):
 
 
 def audit(raw):
+    """Return annotated CPU listings and per-model summaries after duplicate and price checks."""
     rows = [inspect(r) for r in raw]
     groups = defaultdict(list)
     counts = Counter((r["store"], r["product_url"]) for r in rows)
@@ -106,6 +109,7 @@ def audit(raw):
 
 
 def excluded(row):
+    """Identify hard exclusions before serializing the list of audit flags."""
     return bool(set(row["flags"]) & {
         "build_only", "system_or_bundle", "workstation", "out_of_stock",
         "invalid_url", "invalid_price", "unmatched", "duplicate_url",
@@ -113,6 +117,7 @@ def excluded(row):
 
 
 def latest(folder):
+    """Yield rows from the newest CPU file per active store with snapshot provenance."""
     for store in CATALOGS:
         path = max(folder.glob(f"{store}_cpu_*.csv"), default=None)
         if not path:
@@ -125,6 +130,7 @@ def latest(folder):
 
 
 def main():
+    """Write the CPU audit, per-model statistics and top three offers per model."""
     from recommendation.cpu import top_three
 
     rows, summary = audit(latest(DATA / "raw"))

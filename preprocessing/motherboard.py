@@ -19,6 +19,7 @@ BRAND = re.compile(r"^(ASUS|MSI|GIGABYTE|ASROCK|BIOSTAR|COLORFUL|MAXSUN|BOOST|SA
 
 
 def parse(title):
+    """Extract board identity and platform features from a retailer title."""
     text = re.sub(r"[^A-Z0-9+]+", " ", title.upper()).strip()
     text = re.sub(r"\bWI FI", "WIFI", text)
     text = re.sub(r"\bLGA (\d+)", r"LGA\1", text)
@@ -58,16 +59,19 @@ def parse(title):
 
 
 def normalize(name):
+    """Convert a recognized board title into its catalog key."""
     return parse(name).get("model", "")
 
 
 def conflict(a, b):
+    """Check whether a URL-derived board description contradicts the title."""
     left, right = parse(a), parse(b)
     return (any(left[k] != right[k] for k in ("brand", "chipset"))
             or ("Unknown" not in (left["ddr"], right["ddr"]) and left["ddr"] != right["ddr"]))
 
 
 def integrate(rows):
+    """Aggregate motherboard prices by normalized board and retain coverage evidence."""
     groups = defaultdict(list)
     for row in rows:
         if row["model"]:

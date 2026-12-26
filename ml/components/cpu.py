@@ -7,7 +7,7 @@ from preprocessing.audit_cpu import model
 
 
 def family(name):
-    # Keep 5600, 5600X and 5600G together during family validation.
+    """Hold out suffix variants such as 5600, 5600X and 5600G together."""
     return re.sub(r"(?<=\d)[A-Z][A-Z0-9 ]*$", "", name)
 
 

@@ -9,6 +9,7 @@ import shutil
 
 @contextmanager
 def exclusive(folder):
+    """Hold an OS file lock for the lifetime of an update or rollback."""
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / "pipeline.lock").open("a+b") as handle:
         handle.seek(0)
@@ -25,12 +26,14 @@ def exclusive(folder):
 
 
 def write_json(path, value):
+    """Replace a journal or report only after the complete JSON has been written."""
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(value, indent=2, allow_nan=False), encoding="utf-8")
     temp.replace(path)
 
 
 def digest(path):
+    """Return a file checksum, using None to represent an absent file in the journal."""
     if not path.exists():
         return None
     with path.open("rb") as source:
@@ -38,6 +41,7 @@ def digest(path):
 
 
 def outputs(stage, mode, saved):
+    """Yield publishable files for this mode without republishing cached raw inputs."""
     if mode != "train":
         yield from (stage / "data/processed").glob("*.csv")
         if not saved:
@@ -48,6 +52,7 @@ def outputs(stage, mode, saved):
 
 
 def restore(home, journal):
+    """Verify the entire journal before undoing a publication or resuming recovery."""
     run = journal.parent
     changes = json.loads(journal.read_text(encoding="utf-8"))
     # Check all files before reverting any. A pending run may be partly restored.
@@ -80,6 +85,7 @@ def restore(home, journal):
 
 
 def publish(home, run, stage, mode, saved):
+    """Back up changed files, journal replacements and restore on an interrupted write."""
     changes = {}
     for source in outputs(stage, mode, saved):
         rel = source.relative_to(stage)

@@ -17,6 +17,7 @@ MODELS = HOME / "models"
 
 
 def train(component, folder=MODELS):
+    """Validate candidates, refit the winner and verify serialization before replacing the bundle."""
     rows = component.load_rows()
     winner, metrics, predictions = evaluate(component, rows)
     if metrics["family"][winner]["mae"] >= metrics["family"]["median"]["mae"]:

@@ -17,6 +17,7 @@ CHIP = re.compile(
 
 
 def chip_name(text):
+    """Normalize a GPU chip identifier independently of its memory capacity."""
     text = text.upper().replace("™", "").replace("®", "").replace("(TM)", "")
     if re.search(r"LAPTOP|MOBILE|NOTEBOOK|MAX-Q|QUADRO|RADEON PRO|WORKSTATION", text):
         return ""
@@ -29,6 +30,7 @@ def chip_name(text):
 
 
 def run_score(scenes):
+    """Check the rendering backend and combine the three qualifying GPU scenes."""
     if len(scenes) != 3:
         return None
     values, chips = {}, set()
@@ -53,6 +55,7 @@ def run_score(scenes):
 
 
 def main():
+    """Write chip-level benchmark medians and sample counts for the configured release."""
     runs = defaultdict(list)
     with ZipFile(benchmark_archive()) as archive:
         member, = [n for n in archive.namelist() if n.endswith(".jsonl")]

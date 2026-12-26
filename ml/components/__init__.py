@@ -1,3 +1,4 @@
+"""Register each training and prediction key against a shared component specification."""
 from ml.components.cpu import CPU
 from ml.components.gpu import GPU
 from ml.components.ram import RAM, RAM_BRAND

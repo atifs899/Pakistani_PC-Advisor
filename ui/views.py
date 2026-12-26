@@ -1,3 +1,4 @@
+"""Render component controls, price summaries and session-specific store comparisons."""
 from html import escape
 
 import streamlit as st
@@ -7,6 +8,7 @@ from ui.catalog import CATEGORIES, STORES, difference, offer_link, price, snapsh
 
 
 def header(advisor=None):
+    """Explain the current workflow and show catalog provenance for component searches."""
     with st.container(horizontal=True, vertical_alignment="center", key="masthead"):
         st.html(f'<div class="brand"><img alt="" src="{uri(LOGO)}"><div>PC Search <span>Adviser</span></div></div>')
         if advisor is not None:
@@ -28,6 +30,7 @@ def header(advisor=None):
 
 
 def ram_filters(advisor, selected):
+    """Narrow configurations by brand and successive memory specifications."""
     columns = st.columns([1.4, 1, 1, 1, 1.25])
     brands = ["All Brands"] + sorted({r["brand"] for r in advisor.listings
                                       if r.get("brand") and r["model"]})
@@ -41,6 +44,7 @@ def ram_filters(advisor, selected):
               ("speed_mt", "Speed", " MT/s"), ("form_factor", "Form factor", "")]
     for column, (field, label, unit) in zip(columns[1:], fields):
         def value(name):
+            """Format the current filter field with its display unit."""
             return str(advisor.specs.get(name, {}).get(field, "Unknown")) + unit
 
         options = ["Any"] + sorted({value(n) for n in names}, key=lambda x: (len(x), x))
@@ -56,6 +60,7 @@ def ram_filters(advisor, selected):
 
 
 def catalog_filters(advisor, selected, category):
+    """Rebuild dependent SSD or board choices and clear invalid selections."""
     names = sorted(advisor.names)
     fields = (("brand", "Brand", "All Brands"), ("series", "Series", "All Series"),
               ("capacity_gb", "Capacity", "Any"), ("interface", "Interface", "Any"),
@@ -83,6 +88,7 @@ def catalog_filters(advisor, selected, category):
 
 
 def navigation(key):
+    """Switch categories while keeping each comparison in its own session state."""
     with st.container(horizontal=True, key="kinds"):
         if st.button("PC builder", icon=":material/desktop_windows:", key="category_build",
                      type="primary" if key == "build" else "secondary") and key != "build":
@@ -99,6 +105,7 @@ def navigation(key):
 
 
 def controls(key, advisor):
+    """Return the selected model and optional budget for the current category."""
     category = CATEGORIES[key]
     names = sorted(advisor.names)
     if not names:
@@ -138,6 +145,7 @@ def controls(key, advisor):
 
 
 def hero(key, advisor, result):
+    """Contrast the lowest exact offer with the available model estimate."""
     category = CATEGORIES[key]
     details = " &nbsp; · &nbsp; ".join(map(escape, category.details(advisor, result)))
     best = result["exact"][0] if result["exact"] else None
@@ -172,6 +180,7 @@ def hero(key, advisor, result):
 
 
 def offer(row, section, hidden, key):
+    """Render one ranked listing and let the user hide its URL for this session."""
     store = STORES.get(row["store"], row["store"])
     exact = section == "exact"
     title = store if exact else row["model"]
@@ -219,12 +228,14 @@ def offer(row, section, hidden, key):
 
 
 def remove_limit(key):
+    """Preserve the selected model while clearing its saved and visible budget."""
     name, _ = st.session_state[f"query_{key}"]
     st.session_state[f"query_{key}"] = (name, None)
     st.session_state[f"budget_{key}"] = None
 
 
 def results(key, result, hidden):
+    """Display exact offers and alternatives with category-specific warnings and recovery actions."""
     if key == "gpu" and result["model"].startswith("RTX 5090 "):
         st.warning("RTX 5090 prices vary widely. Compare store offers before relying on the estimate.")
     if hidden and st.button(f"Restore hidden offers ({len(hidden)})", icon=":material/undo:"):

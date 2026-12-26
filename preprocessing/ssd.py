@@ -22,6 +22,7 @@ EXCLUDED = re.compile(r"EXTERNAL|PORTABLE|ENCLOSURE|USB|MICROSD|HARD DRIVE|\b(?:
 
 
 def parse(title):
+    """Extract internal drive specifications while rejecting accessories and ambiguous titles."""
     text = re.sub(r"\s+", " ", title.upper().strip()).replace("WESTERN DIGITAL", "WD")
     if EXCLUDED.search(text):
         return {}
@@ -52,12 +53,14 @@ def parse(title):
 
 
 def model(spec):
+    """Format a drive key with decimal storage units, interface and physical format."""
     size = spec["capacity_gb"]
     capacity = f"{size // 1000}TB" if size % 1000 == 0 else f"{size}GB"
     return f'{spec["brand"]} {spec["series"]} {capacity} {spec["interface"]} {spec["form_factor"]}'
 
 
 def normalize(name):
+    """Require a known interface and keep missing drive formats explicitly unspecified."""
     spec = parse(name)
     if not spec or not spec["interface"]:
         return ""
@@ -66,6 +69,7 @@ def normalize(name):
 
 
 def conflict(left, right):
+    """Compare product identity while allowing a URL to omit the precise M.2 length."""
     a, b = parse(left), parse(right)
     if any(a[k] != b[k] for k in ("brand", "series", "capacity_gb", "interface")):
         return True
@@ -74,6 +78,7 @@ def conflict(left, right):
 
 
 def enrich(rows):
+    """Fill missing values in place only when same-series evidence agrees, recording each inference."""
     # Only fill omissions when the same retail series supplies one consistent value.
     evidence = defaultdict(set)
     for row in rows:
@@ -112,6 +117,7 @@ def enrich(rows):
 
 
 def integrate(rows):
+    """Combine eligible store prices and drive features for each SSD catalog key."""
     groups = defaultdict(list)
     for row in rows:
         if row["model"]:

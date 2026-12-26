@@ -9,6 +9,7 @@ from scrapers.ram import RAM_CATALOGS
 
 
 def profile(title):
+    """Parse memory specifications, rejecting conflicting kit sizes or form factors."""
     text = re.sub(r"\bNON[- ]?ECC\b", "", title.upper().replace("×", "X"))
     if re.search(r"\b(ECC|RDIMM|REGISTERED|SERVER|BUNDLE|SSD|GDDR\d|LPDDR\d|PREBUILT|MOTHERBOARD|LAPTOP PC)\b", text):
         return {}
@@ -65,10 +66,12 @@ def profile(title):
 
 
 def ram_model(title):
+    """Return the brand-independent RAM configuration key or an empty string."""
     return profile(title).get("model", "")
 
 
 def conflicting_specs(name, slug):
+    """Flag disagreements only for specifications present in both title and URL."""
     # A shorter URL can omit the kit layout, latency or form factor.
     left, right = profile(name), profile(slug)
     missing = {"unknown", "Unspecified"}
@@ -77,6 +80,7 @@ def conflicting_specs(name, slug):
 
 
 def integrate(rows):
+    """Give each store one median price per configuration before combining retailers."""
     groups = defaultdict(list)
     for row in rows:
         if row["model"]:
@@ -93,6 +97,7 @@ def integrate(rows):
 
 
 def by_brand(rows):
+    """Recompute configuration targets separately for each recognized brand."""
     brands = defaultdict(list)
     for row in rows:
         if row["brand"]:
