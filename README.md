@@ -168,8 +168,9 @@ python -m venv .venv
 ```
 
 For an existing environment, rerun the last two commands to verify it.
-The tests run offline with sample HTML, an in-memory SQLite database and
-small synthetic datasets for regression and model loading.
+The tests run offline using sample retailer HTML, temporary catalog files,
+synthetic training data and Streamlit's test runner. The app reads CSV
+tables and local model bundles. It does not require a database server.
 
 ## Project layout
 
@@ -180,11 +181,13 @@ small synthetic datasets for regression and model loading.
 | data/external | Hardware specifications and benchmarks |
 | data/processed | Cleaned and matched records |
 | preprocessing | Cleaning and product matching |
-| database | SQLite schema and queries |
-| notebooks | Data exploration |
+| pipeline | Collection, validation, publication and rollback commands |
+| data/updates | Local update logs, reports and recovery files |
 | ml | Feature preparation, training and evaluation |
 | models | Saved model files |
-| recommendation | Exact matches and alternative rankings |
+| recommendation | Store comparisons, compatibility checks and PC build selection |
+| ui | Streamlit controls, result views, illustrations and styling |
+| docs | Component methods, validation results and operating instructions |
 | tests | Offline checks and regression tests |
 
 Keep datasets, trained models, local databases and credentials out of Git.
