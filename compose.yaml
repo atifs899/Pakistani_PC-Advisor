@@ -1,0 +1,7 @@
+name: pakistani-pc-advisor
+services:
+  app:
+    build: .
+    image: pakistani-pc-advisor:latest
+    ports:
+      - "127.0.0.1:${ADVISOR_PORT:-8502}:8502"

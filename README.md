@@ -12,6 +12,38 @@ The repository includes **2,660 listings from seven retailers**, the processed d
 
 ## Installation
 
+### Docker Desktop
+
+With Docker Desktop running in Linux container mode, open a terminal in the
+folder containing `compose.yaml` and run the following command. If you need
+the project files first, use **Code → Download ZIP** and extract the archive.
+
+```sh
+docker compose up --build -d
+```
+
+Open **[http://127.0.0.1:8502](http://127.0.0.1:8502)** when
+`docker compose ps` shows a healthy app. The first build downloads Python and
+the dependencies. The image includes the processed data and trained models.
+You can skip the local Python installation below.
+
+| Task | Command |
+| --- | --- |
+| Build only | `docker compose build` |
+| Follow the app logs | `docker compose logs -f app` |
+| Stop the app | `docker compose stop` |
+| Start it again | `docker compose start` |
+| Remove the container and keep the image | `docker compose down` |
+
+The port is published only on your computer. If port 8502 is busy, set
+`$env:ADVISOR_PORT = "8503"` in PowerShell before starting Compose and open
+`http://127.0.0.1:8503`. The app runs as a non-root user with a snapshot of
+the catalog. Run dataset updates in the local Python environment, then
+rebuild the image with `docker compose up --build -d` once the model and
+training prices match.
+
+### Local Python setup
+
 Use [Python 3.14](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). The tested environment is Windows with 64-bit Python 3.14.10. An internet connection is needed to download the repository and dependencies. After setup, local comparisons and builds work offline.
 
 If you prefer **Code → Download ZIP**, extract the archive and open a terminal in the folder containing `app.py`. Skip the first two commands below.
