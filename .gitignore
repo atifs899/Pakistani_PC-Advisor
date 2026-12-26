@@ -15,7 +15,10 @@ htmlcov/
 *.db
 *.db-*
 *.sqlite*
+# Only the release snapshot is tracked. Keep new scrapes and update journals local.
 data/*/*
 !data/*/.gitkeep
 models/*
 !models/.gitkeep
+output/
+tmp/

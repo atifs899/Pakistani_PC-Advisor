@@ -1,0 +1,4 @@
+# Keep snapshots, validation tables and fitted bundles byte-identical across platforms.
+data/**/*.csv -text whitespace=cr-at-eol
+models/*.csv -text whitespace=cr-at-eol
+models/*.joblib binary

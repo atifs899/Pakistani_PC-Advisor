@@ -1,7 +1,8 @@
 requests>=2.32,<3
 beautifulsoup4>=4.13,<5
 pytest>=9,<10
-numpy>=2.3,<3
-scikit-learn>=1.8,<2
-joblib>=1.5,<2
-streamlit>=1.55,<2
+# Keep the bundled Joblib estimators compatible with their training environment.
+numpy==2.5.5
+scikit-learn==1.10.0
+joblib==1.6.0
+streamlit==1.68.0
