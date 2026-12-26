@@ -1,0 +1,89 @@
+# CPU collection and comparison guide
+
+Run these commands from the project root after [installation](../README.md#installation). The bundled catalog already supports CPU comparisons. Collection and training are optional.
+
+## CPU collection
+
+See the [retailer report](cpu-sources.md) for coverage, selectors and limitations.
+After setup, try one page per store or follow catalog pagination.
+
+```powershell
+.\.venv\Scripts\python.exe -m scrapers.cpu parastech dadducharger
+.\.venv\Scripts\python.exe -m scrapers.cpu all --pages 20
+.\.venv\Scripts\python.exe -m preprocessing.audit_cpu
+.\.venv\Scripts\python.exe -m recommendation.cpu "Ryzen 5 5600"
+```
+
+Each run saves dated CSV files in `data/raw`. Check collection warnings before auditing.
+The audit reads the latest file per active store. A failed store refresh may leave
+an older file in use. Verify the snapshot column. The audit writes `cpu_audit.csv`
+and `cpu_models.csv` plus the ranked `cpu_top_three.csv` in `data/processed`.
+AMD House is excluded. The model comes from the listing title. The original
+product_url remains the purchase link. url_model and url_model_mismatch are
+diagnostics only.
+
+Results use snapshot prices. Used, tray and unknown-condition options qualify.
+Check stock for cart_enabled or unknown offers. Pass `--skip "PRODUCT_URL"`
+to the recommendation command to replace an unavailable listing for that query.
+Repeat the option for multiple links. Refresh and rerun the audit to update
+saved rankings. Ties prefer confirmed stock, then store name and URL.
+
+## CPU recommendations
+
+After training, compare offers with the local model estimate. Use a budget
+to cap all results or pass repeated `--skip` URLs for unavailable listings.
+
+```powershell
+.\.venv\Scripts\python.exe -m recommendation.cpu "Ryzen 5 5600" --budget 34000
+.\.venv\Scripts\python.exe -m recommendation.cpu "Intel Core i5-12400F" --json
+```
+
+For an application, load the saved model and snapshot once per refresh.
+
+```python
+from recommendation.engine import CpuAdvisor
+
+advisor = CpuAdvisor.load()
+result = advisor.recommend("Ryzen 5 5600", budget=34000, unavailable=[])
+```
+
+- `exact` returns up to three cheapest distinct URLs. A positive
+  `below_estimate_pkr` means the listing costs less than the fitted estimate.
+  This difference is uncertain. Family validation MAE was about PKR 14,602.
+- `similar` ranks up to three other models within 10% of the selected
+  Blender score by absolute score difference, then price.
+- `value` ranks up to three other models with at least 90% of the selected
+  score by rendering points per PKR 1,000. Without a budget, this section
+  uses the predicted price as its cap, falling back to the cheapest exact
+  price. Similar and exact matches have no default cap.
+
+Each alternative uses its cheapest eligible offer. Both rankings require
+the same socket, same Blender release and at least three runs per CPU.
+Models may appear in both sections. Check BIOS support, motherboard limits
+and integrated graphics needs separately. Rendering results may differ
+from gaming performance. Offers include unknown stock, mixed packaging
+and used parts. Prices omit shipping and checkout charges.
+
+Missing model artifacts or unknown trained variants leave the estimate
+empty. Missing benchmark coverage leaves the alternative lists empty.
+Exact offers remain available from the audit. Refresh the snapshot and
+reload the advisor to pick up changed prices and availability.
+
+## CPU benchmarks and training data
+
+Follow the [benchmark integration guide](cpu-training.md) to generate
+model coverage and the regression dataset after the CPU audit.
+
+## Exploratory analysis
+
+Run `python -m ml.report` in the virtual environment after generating the
+training files. Open `data/processed/cpu_eda.html` locally to explore price
+distributions, correlations, vendor comparisons and held-out errors.
+See [Phase 5 findings](cpu-eda.md) for the December snapshot.
+
+## Train and use the price model
+
+After preparing the training files, run `python -m ml.train cpu` and then
+`python -m ml.predict cpu "Ryzen 5 5600"` inside the virtual environment.
+See the [Phase 6 results and extension guide](cpu-model.md) for the
+validation design, local artifacts and instructions for new categories.

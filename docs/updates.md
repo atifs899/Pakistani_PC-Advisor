@@ -19,6 +19,10 @@ $python = ".\.venv\Scripts\python.exe"
 | `--status` | Show observation dates, eligible listings, validation errors and whether the training prices match the models. |
 | `--rollback` | Restore the last published update, including all categories in that run. |
 
+The published snapshot already includes the files needed to run the app and
+retrain from processed tables. Successful updates can modify tracked files.
+Inspect `git status` before pulling or committing after a refresh.
+
 The component choices are `cpu`, `gpu`, `ram`, `ssd` and `motherboard`.
 RAM trains general and brand regressors and compares hybrid routing. SSD
 trains general, brand and series regressors and compares hybrid routing.
@@ -27,7 +31,10 @@ CPU, GPU and motherboard each train one model.
 ### Examples
 
 ```powershell
-# Check the full workflow with cached store files and benchmarks
+# Check training offline on a fresh clone
+& $python -m pipeline.update --train --check
+
+# Check the full workflow after caching the benchmark archive and vendor CSVs
 & $python -m pipeline.update --all --from-snapshots --check
 
 # Refresh live prices without training
@@ -53,6 +60,11 @@ store. Those files can have different dates. The benchmark steps reuse the
 cached Blender archive. With live collection, missing references download
 as needed. Offline CPU and GPU rebuilds require the archive, and CPU also
 requires the pinned AMD and Intel tables in `data/external`.
+To populate this cache from the repository root without scraping retailers,
+run `& $python -m preprocessing.blender` and then
+`& $python -m preprocessing.training`. These commands use the bundled CPU
+audit and model list and regenerate local benchmark and training tables.
+The upstream Blender archive changes over time.
 
 ## Reading the result
 

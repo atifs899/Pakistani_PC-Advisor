@@ -45,12 +45,13 @@ The app reads saved catalogs. Opening the builder does not trigger a scrape.
 - The remaining `.gitkeep` files preserve directories for raw data, external
   references, processed data and models in a fresh checkout. Active Python
   packages use `__init__.py` for package identity, documentation or registration.
-- Git ignores local data, model bundles and update history. A Git checkout
-  cannot restore those files. Back them up separately before changing them.
+- Git tracks the published snapshot and model bundles. Refreshing them can
+  change tracked files. New snapshots and local journals are ignored by default.
   Retain the journals and backups in `data/updates` for pipeline rollback.
 - Use the project virtual environment. Run `python -m pytest -q` for offline
   checks and `python -m pipeline.update --status` to inspect existing artifacts.
-  A fresh checkout needs data preparation before the status check can pass.
+  A fresh checkout includes the processed tables and models for this check.
 - For a rehearsal with existing snapshots and cached references, run
   `python -m pipeline.update --all --from-snapshots --check`. This writes
-  diagnostics without publishing replacement prices or models.
+  diagnostics without publishing replacement prices or models. For CPU and
+  GPU preparation, cache the source files described in the [update guide](updates.md) first.

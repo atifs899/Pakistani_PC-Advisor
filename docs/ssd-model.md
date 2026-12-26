@@ -14,7 +14,7 @@ after a failed collection.
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
 ```
 
-Data and fitted artifacts are local and ignored by Git. The processed directory
+The repository includes a working snapshot and fitted models. The processed directory
 contains ssd_audit.csv, ssd_coverage.csv and ssd_training.csv. Training saves
 three joblib bundles, JSON metadata and validation CSVs in models. Rebuild
 all three together so the fallback tiers use the same snapshot.
