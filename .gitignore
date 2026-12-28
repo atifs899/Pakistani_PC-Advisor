@@ -20,5 +20,6 @@ data/*/*
 !data/*/.gitkeep
 models/*
 !models/.gitkeep
+!models/build_ranker.json
 output/
 tmp/

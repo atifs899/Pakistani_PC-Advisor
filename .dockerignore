@@ -25,6 +25,7 @@
 !models/*_model.joblib
 !models/*_model.json
 !models/*_validation.csv
+!models/build_ranker.json
 **/__pycache__/
 **/*.pyc
 .streamlit/secrets.toml
