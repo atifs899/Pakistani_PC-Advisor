@@ -7,6 +7,7 @@ from streamlit.testing.v1 import AppTest
 
 from ml.ranking import choices, features, score
 from ml.train_ranker import metrics, rated, split
+from research.review_results import report
 from recommendation.build import USAGES, recommend_build
 from recommendation.motherboard import supports
 from recommendation.shortlist import cost, identity
@@ -117,3 +118,23 @@ def test_review_ui(tmp_path, monkeypatch):
     app.radio[0].set_value(4)
     app.button[0].click().run()
     assert not app.exception and app.get("download_button")[0].label == "Download 1 ratings"
+
+
+def test_review_comparison_excludes_incomplete_votes(advisors, tmp_path):
+    from ml.ranking_data import encode, review_subset
+    result = recommend_build(advisors, 200000, "Gaming", include_candidates=True)
+    rows = review_subset(list(encode(result)))
+    groups = [dict(scenario="fixture", rows=rows)]
+    files = []
+    for i in range(3):
+        path = tmp_path / f"test{i}.csv"
+        files.append(path)
+        with path.open("w", newline="") as output:
+            writer = csv.writer(output)
+            writer.writerow(["reviewer", "scenario", "build", "rating"])
+            for grade, row in enumerate(rows):
+                writer.writerow([f"test{i}", "fixture", row["id"], grade])
+    assert report(groups, files[:2])["groups"] == 0
+    result = report(groups, files)
+    assert result["groups"] == 1 and result["agreement"] == 1
+    assert not result["pilot_gate"] and 0 <= result["ranker"]["ndcg3"] <= 1

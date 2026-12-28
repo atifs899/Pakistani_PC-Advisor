@@ -4,7 +4,9 @@
 
 **Plan a PC in Pakistani rupees and compare component prices across local stores.** PC Search Adviser is a Streamlit app that combines retailer listings, eight price regressions and a budget-constrained PC builder.
 
-The repository includes **2,660 listings from seven retailers**, the processed datasets and all eight trained models. You can run the app immediately after installing dependencies. No API key, database server, scraping or training is required for the first run.
+The repository includes **2,660 listings from seven retailers**, eight component price models and an experimental LightGBM model that ranks complete builds. You can run the app immediately after installing dependencies. No API key, database server, scraping or training is required for the first run.
+
+**Local ranking experiment.** Select **Learned ranking (experimental)** under **Ranking model** to try it. The bundled ranker learns from simulated ratings. Price-assisted ranking remains the default. See the [experiment, reviewer instructions and viva guide](docs/ranking/phase-9.md). The regular component update command only retrains the eight price estimators.
 
 [Installation](#installation) · [Try a build](#try-a-build) · [Datasets and models](#datasets-and-models) · [Updates](#updating-prices-and-models) · [Troubleshooting](#troubleshooting)
 
@@ -77,7 +79,7 @@ The status check should list five component categories and eight models with `pr
 ## Try a build
 
 1. Open **PC builder**, select **Gaming**, enter **300000** for the budget and leave the reserve blank.
-2. Keep automatic motherboard selection and ML-assisted ranking enabled under **Build preferences**. Allow used parts for this example.
+2. Keep the motherboard automatic under **Build preferences**. Leave **ML-assisted ranking** on and choose **Price-assisted**. Allow used parts for this example.
 3. Review the selected parts. **View offer** opens a retailer page. **Replace** hides that listing and recalculates the entire build. **Save list** downloads a text file with the prices and links.
 
 With the bundled data and no hidden offers, this example returns the following build.
@@ -126,6 +128,10 @@ flowchart LR
     F --> G
     D --> H[PC builder]
     F -->|Optional price bonus| H
+    H --> J[Up to 200 eligible combinations]
+    F --> J
+    J --> K[Optional LambdaRank model]
+    K --> I
     G --> I[Streamlit]
     H --> I
 ```
