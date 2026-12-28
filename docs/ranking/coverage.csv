@@ -1,0 +1,47 @@
+usage,used_allowed,kind,models,estimates,unknown_condition,confirmed_stock,bonus_positive
+Gaming,True,cpu,84,84,84,39,51
+Gaming,True,gpu,46,45,44,39,35
+Gaming,True,ram,54,54,54,36,33
+Gaming,True,motherboard,415,408,398,216,219
+Gaming,True,ssd,77,77,77,27,50
+Video editing,True,cpu,84,84,84,39,51
+Video editing,True,gpu,41,40,39,35,31
+Video editing,True,ram,50,50,50,34,31
+Video editing,True,motherboard,415,408,398,216,219
+Video editing,True,ssd,66,66,66,21,41
+3D rendering,True,cpu,84,84,84,39,51
+3D rendering,True,gpu,39,38,37,33,30
+3D rendering,True,ram,50,50,50,34,31
+3D rendering,True,motherboard,415,408,398,216,219
+3D rendering,True,ssd,68,68,68,22,42
+Programming,True,cpu,5,5,5,5,1
+Programming,True,ram,54,54,54,36,33
+Programming,True,motherboard,415,408,398,216,219
+Programming,True,ssd,77,77,77,27,50
+Office & study,True,cpu,5,5,5,5,1
+Office & study,True,ram,54,54,54,36,33
+Office & study,True,motherboard,415,408,398,216,219
+Office & study,True,ssd,80,80,80,29,50
+Gaming,False,cpu,84,84,84,39,51
+Gaming,False,gpu,45,45,45,39,35
+Gaming,False,ram,54,54,54,36,33
+Gaming,False,motherboard,408,408,408,208,226
+Gaming,False,ssd,77,77,77,27,50
+Video editing,False,cpu,84,84,84,39,51
+Video editing,False,gpu,40,40,40,35,31
+Video editing,False,ram,50,50,50,34,31
+Video editing,False,motherboard,408,408,408,208,226
+Video editing,False,ssd,66,66,66,21,41
+3D rendering,False,cpu,84,84,84,39,51
+3D rendering,False,gpu,38,38,38,33,30
+3D rendering,False,ram,50,50,50,34,31
+3D rendering,False,motherboard,408,408,408,208,226
+3D rendering,False,ssd,68,68,68,22,42
+Programming,False,cpu,5,5,5,5,1
+Programming,False,ram,54,54,54,36,33
+Programming,False,motherboard,408,408,408,208,226
+Programming,False,ssd,77,77,77,27,50
+Office & study,False,cpu,5,5,5,5,1
+Office & study,False,ram,54,54,54,36,33
+Office & study,False,motherboard,408,408,408,208,226
+Office & study,False,ssd,80,80,80,29,50

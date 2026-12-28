@@ -1,0 +1,21 @@
+scenario,usage,budget_pkr,reserve_pkr,used_allowed,options_under_baseline,needs_revision
+S001,Gaming,135000,22500,True,464,False
+S002,Gaming,200000,33333,True,511357,False
+S003,Gaming,300000,50000,True,16784930,False
+S004,Gaming,420000,50000,True,149042005,False
+S005,Programming,105000,17500,True,151,False
+S006,Programming,130000,21666,True,2341,False
+S007,Programming,170000,28333,True,30683,False
+S008,Programming,250000,41666,True,179350,False
+S009,Office & study,95000,15833,True,144,False
+S010,Office & study,105000,17500,True,1138,False
+S011,Office & study,115000,19166,True,3188,False
+S012,Office & study,130000,21666,True,10117,False
+S013,Video editing,180000,30000,True,1494,False
+S014,Video editing,220000,36666,True,328730,False
+S015,Video editing,300000,50000,True,8737839,False
+S016,Video editing,450000,50000,True,174548152,False
+S017,3D rendering,180000,30000,True,896,False
+S018,3D rendering,240000,40000,True,697281,False
+S019,3D rendering,320000,50000,True,12852938,False
+S020,3D rendering,480000,50000,True,218879060,False

@@ -1,0 +1,11 @@
+usage,used_allowed,tested,feasible,five_options,five_under_baseline,distinct_baselines,changed,cheaper,lower_utility
+Gaming,True,91,83,79,77,49,1,1,1
+Gaming,False,91,83,79,77,49,1,1,1
+Programming,True,91,87,83,80,18,4,4,4
+Programming,False,91,87,83,80,18,4,4,4
+Office & study,True,91,87,84,82,5,3,3,3
+Office & study,False,91,87,84,82,5,3,3,3
+Video editing,True,91,73,67,67,52,0,0,0
+Video editing,False,91,73,67,67,54,2,2,2
+3D rendering,True,91,73,67,67,47,5,5,5
+3D rendering,False,91,73,67,67,48,5,5,5
