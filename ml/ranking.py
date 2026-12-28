@@ -2,12 +2,14 @@
 import json
 from functools import lru_cache
 from math import isfinite, log2
+import os
+from pathlib import Path
 
 from pipeline import HOME
 from recommendation.build import USAGES
 from recommendation.shortlist import cost, identity
 
-MODEL = HOME / "models" / "build_ranker.json"
+MODEL = Path(os.environ.get("PC_RANKER_PATH", HOME / "models" / "build_ranker.json"))
 KINDS = ("cpu", "gpu", "motherboard", "ram", "ssd")
 
 
@@ -62,6 +64,31 @@ def score(result, path=MODEL):
     if len(values) != len(rows) or not all(map(isfinite, values)):
         raise ValueError("Invalid rank scores")
     return list(map(float, values)), source
+
+
+def explain(result, path=MODEL):
+    """Compare the displayed build with a different option using exact tree contributions."""
+    import numpy as np
+    model, _ = load(path, path.stat().st_mtime_ns)
+    other = next((p for p in (result["baseline"], result["assisted"], *result["candidates"])
+                  if identity(p) != identity(result["parts"])), None)
+    if not other:
+        return []
+    names = model.feature_name()
+    rows = [features(p, result["usage"], result["budget"]) for p in (result["parts"], other)]
+    matrix = np.array([[row[k] for k in names] for row in rows], dtype=float)
+    contrib = model.predict(matrix, pred_contrib=True, num_threads=1)
+    grouped = {}
+    for key, delta in zip(names, (contrib[0] - contrib[1])[:-1]):
+        if key.startswith("task_"):
+            key = key.split("_", 2)[-1] if key.count("_") > 1 else "usage"
+        label = {"gpu": "Graphics benchmark", "cpu": "Processor benchmark", "ram": "RAM capacity",
+                 "vram": "Graphics memory", "spend": "Budget used", "storage": "Storage capacity",
+                 "stock": "Stock evidence", "speed": "RAM speed", "unknown": "Unknown condition",
+                 "nvme": "Drive interface", "ddr5": "Memory generation"}.get(key, key.replace("_", " ").capitalize())
+        grouped[label] = grouped.get(label, 0) + float(delta)
+    return sorted(((k, v) for k, v in grouped.items() if abs(v) >= .005),
+                  key=lambda pair: -abs(pair[1]))[:3]
 
 
 def order(result, method, scores=None):

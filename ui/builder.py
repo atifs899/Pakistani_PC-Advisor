@@ -5,6 +5,8 @@ from pathlib import Path
 import streamlit as st
 
 from recommendation.build import USAGES, recommend_build
+from recommendation.shortlist import cost
+from ml.ranking import choices, explain
 from ui.art import uri
 from ui.catalog import STORES, difference, offer_link, price, snapshot
 from ui.views import header, navigation
@@ -86,6 +88,15 @@ def builder(load):
         st.caption("Leave blank for Auto. Reserve covers the power supply, case, cooling and fees.")
         used = st.toggle("Include used parts", value=previous[3], key="build_used",
                          help="Turning this off excludes known used parts. Some stores omit the condition.")
+        use_ml = st.toggle("ML-assisted ranking", value=st.session_state.get("ml_preference", True),
+                           key="build_ml", help="Turn off to use the performance rules alone.")
+        st.session_state.ml_preference = use_ml
+        method = "rules"
+        if use_ml:
+            mode = st.selectbox("Ranking model", ["Price-assisted", "Learned ranking (experimental)"],
+                                key="ranking_mode", index=st.session_state.get("rank_index", 0))
+            method = "assisted" if mode == "Price-assisted" else "learned"
+            st.session_state.rank_index = int(method == "learned")
         with st.expander("Build preferences"):
             boards = load("motherboard")
             options = ["Automatic"] + sorted(n for n in boards.names if boards.specs[n]["ddr"] != "Unknown")
@@ -93,10 +104,6 @@ def builder(load):
             selected = st.selectbox("Motherboard", options, index=options.index(last) if last in options else 0,
                                     key="build_board", help="Automatic lets the builder choose a compatible board.")
             st.session_state.pinned_board = selected
-            use_ml = st.toggle("ML-assisted ranking", value=st.session_state.get("ml_preference", True),
-                               key="build_ml", help="Use estimated prices to help choose between close builds. "
-                               "Turn off to compare with the original performance ranking.")
-            st.session_state.ml_preference = use_ml
         st.session_state.build_settings = usage, budget, reserve, used
     hidden = st.session_state.setdefault("build_hidden", set())
     if hidden and st.button(f"Restore hidden build offers ({len(hidden)})", key="restore_build"):
@@ -112,7 +119,8 @@ def builder(load):
         st.caption("Offers hidden in component searches are also excluded. Restore them in the corresponding tab.")
     try:
         result = recommend_build(advisors, budget, usage, reserve=reserve, hidden=blocked, allow_used=used,
-                                 motherboard=None if selected == "Automatic" else selected, use_ml=use_ml)
+                                 motherboard=None if selected == "Automatic" else selected, use_ml=use_ml,
+                                 include_candidates=True)
     except ValueError as exc:
         summary.error(str(exc))
         if reserve is not None and reserve >= budget:
@@ -142,6 +150,20 @@ def builder(load):
                             f"{profile.min_storage} GB storage."
                             + (f" GPU minimum is {profile.min_vram} GB VRAM." if profile.min_vram else ""))
         return
+    alternatives = choices(result, method)
+    if alternatives[0]["warning"]:
+        st.warning(alternatives[0]["warning"])
+    if alternatives[0]["method"] == "learned":
+        st.caption(f"Experimental LambdaRank model · {len(result['candidates'])} candidate builds · "
+                   f"{alternatives[0]['label_source'].title()} ratings. Buyer preferences remain unverified.")
+    pick = 0
+    if len(alternatives) > 1:
+        labels = [f"#{i + 1}  {price(a['subtotal'] + reserve)}" for i, a in enumerate(alternatives)]
+        selected_label = st.radio("Compare build totals including reserve", labels, horizontal=True,
+                                  key=f"option_{method}_{usage}_{budget}_{reserve}_{used}_{len(blocked)}_{selected}")
+        pick = labels.index(selected_label)
+    result = alternatives[pick]
+    parts = result["parts"]
     subtotal = result["subtotal"]
     socket = parts["cpu"].specs["socket"]
     ddr = parts["ram"].specs["ddr"]
@@ -191,6 +213,17 @@ def builder(load):
         st.caption("Budget programming build. Consider 16 GB or more if you run virtual machines or several development tools together.")
     for kind in kinds:
         part_card(parts[kind], hidden)
+    with st.expander("Compare ranking methods"):
+        comparison = [("Performance rules", result["baseline"]), ("Price-assisted", result["assisted"])]
+        learned = alternatives[0] if method == "learned" else choices(result, "learned")[0]
+        if learned["method"] == "learned":
+            comparison.append(("Learned (experimental)", learned["parts"]))
+            st.caption(f"The learned model uses {learned['label_source']} ratings. "
+                       "These are first choices, even if you selected an alternative.")
+        elif method != "learned":
+            st.caption(learned["warning"])
+        st.table([{"Method": name, "Parts (PKR)": f"{cost(items):,}",
+                   **{k.upper(): items[k].offer["model"] for k in kinds}} for name, items in comparison])
     with st.expander("Before you buy"):
         st.write("Confirm stock, condition and checkout prices with each store. Replace hides the offer and rebuilds the list.")
         for kind in kinds:
@@ -203,22 +236,36 @@ def builder(load):
                  if profile.min_vram else "Use a motherboard with a display output for the CPU's integrated graphics.")
     with st.expander("How this combination was chosen"):
         count = sum(p.estimate is not None for p in parts.values())
-        if not count:
+        if result["method"] == "learned" or pick:
+            gap = result["baseline_subtotal"] - subtotal
+            st.write(f"Option {pick + 1} of {len(alternatives)}. "
+                     + (f"Parts cost {price(gap)} less than the performance build." if gap
+                        else "Parts cost the same as the performance build."))
+            if result["method"] == "learned":
+                st.write("The model ranks whole builds using the workload, benchmarks, capacities, prices "
+                         "and price estimates. The compatibility and spending checks run first.")
+                if result["changed"]:
+                    reasons = explain(result)
+                    if reasons:
+                        st.caption("Largest contributions to the model score difference versus the performance build. "
+                                   "These are ranking points, not predicted FPS or percentages.")
+                        st.write(", ".join(f"{name} {v:+.2f}" for name, v in reasons))
+        elif not count:
             st.info("No estimates for the selected parts. Their prices come from store listings.")
         elif not use_ml:
             st.caption("Performance ranking is active. ML estimates are shown for comparison only.")
         elif result["changed"]:
             changed = ", ".join(k.upper() if k != "motherboard" else k for k in result["changed"])
             saving = result["baseline_subtotal"] - subtotal
-            cost = f"{price(saving)} less" if saving else "the same parts cost"
-            st.info(f"Compared with performance ranking, ML changed {changed} for {cost}. "
+            comparison_cost = f"{price(saving)} less" if saving else "the same parts cost"
+            st.info(f"Compared with performance ranking, ML changed {changed} for {comparison_cost}. "
                     f"Workload score change {result['performance_delta']:+.2f} points. "
                     f"Estimates available for {count} of {len(parts)} parts.")
         else:
             st.caption(f"Both rankings picked the same parts. Estimates available for {count} of {len(parts)} parts.")
         for part in parts.values():
             if part.estimate:
-                bonus = f" · ML bonus +{part.bonus:.2f}" if use_ml else ""
+                bonus = f" · ML bonus +{part.bonus:.2f}" if result["method"] == "assisted" else ""
                 st.caption(f"{part.kind.upper()} · {part.estimate_source.title()} estimate "
                            f"{price(part.estimate)} · {difference(part.estimate - part.price)}{bonus}")
         st.write(profile.description)
@@ -229,7 +276,7 @@ def builder(load):
                  "using Blender rendering results, graphics memory, RAM and storage capacity. "
                  "These are approximate priorities, not measured gaming FPS or application speeds.")
         st.write(" · ".join(f"{k.upper()} {w}%" for k, w in zip(("cpu", "gpu", "ram", "ssd"), profile.weights) if w))
-        st.write("ML ranking first finds the performance build. It then searches within that parts subtotal. "
+        st.write("Price-assisted ranking first finds the performance build. It then searches within that parts subtotal. "
                  "Each eligible offer below its estimate earns up to one extra point. The bonus is the "
                  "percentage gap divided by the model’s average percentage error on held-out groups, "
                  "with a 10% minimum divisor and a 25% default when the metric is missing.")
