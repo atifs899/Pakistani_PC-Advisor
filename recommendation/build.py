@@ -111,7 +111,7 @@ def candidates(kind, advisor, usage, hidden, allow_used):
 
 
 def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used=True,
-                    motherboard=None, use_ml=True):
+                    motherboard=None, use_ml=True, include_candidates=False):
     """Choose compatible offers and report costs, minimum spend and ranking changes.
 
     Budget and reserve are whole PKR. Set reserve=None for an adaptive reserve
@@ -155,13 +155,19 @@ def recommend_build(advisors, budget, usage, *, reserve=0, hidden=(), allow_used
                 pools, baseline = preferred, upgraded
     baseline_cost = sum(p.price for p in baseline.values())
     chosen = baseline
-    if use_ml and baseline:
-        chosen, _ = _optimize(pools, baseline_cost + reserve, reserve, True)
-    return dict(parts=chosen, subtotal=sum(p.price for p in chosen.values()), minimum=minimum,
+    assisted = baseline
+    if (use_ml or include_candidates) and baseline:
+        assisted, _ = _optimize(pools, baseline_cost + reserve, reserve, True)
+    chosen = assisted if use_ml else baseline
+    result = dict(parts=chosen, subtotal=sum(p.price for p in chosen.values()), minimum=minimum,
                 budget=budget, reserve=reserve, usage=usage, use_ml=use_ml,
                 baseline_subtotal=baseline_cost, target_reserve=target_reserve,
                 changed=[k for k, p in chosen.items() if p.offer["product_url"] != baseline[k].offer["product_url"]],
                 performance_delta=sum(p.utility for p in chosen.values()) - sum(p.utility for p in baseline.values()))
+    if include_candidates and baseline:
+        from recommendation.shortlist import shortlist
+        result.update(baseline=baseline, assisted=assisted, candidates=shortlist(pools, baseline, assisted))
+    return result
 
 
 def _optimize(pools, budget, reserve, use_ml):
