@@ -2,11 +2,13 @@
 
 # Pakistani PC Advisor
 
+[Open the website](https://pakistanipcadvisor.app) · [Read the project report (PDF)](docs/PC-Search-Adviser-Project-Report.pdf) · [Download the editable report (Word)](PC-Search-Adviser-Project-Report.docx)
+
 **Plan a PC in Pakistani rupees and compare component prices across local stores.** PC Search Adviser is a Streamlit app that combines retailer listings, eight price regressions and a budget-constrained PC builder.
 
 The repository includes **2,660 listings from seven retailers**, eight component price models and an experimental LightGBM model that ranks complete builds. You can run the app immediately after installing dependencies. No API key, database server, scraping or training is required for the first run.
 
-**Local ranking experiment.** Select **Learned ranking (experimental)** under **Ranking model** to try it. The bundled ranker learns from simulated ratings. Price-assisted ranking remains the default. See the [experiment, reviewer instructions and viva guide](docs/ranking/phase-9.md). The regular component update command only retrains the eight price estimators.
+**Build ranking experiment.** Select **Learned ranking (experimental)** under **Ranking model** to try it. The bundled ranker learns from simulated ratings. Price-assisted ranking remains the default. See the [experiment, reviewer instructions and viva guide](docs/ranking/phase-9.md). The regular component update command only retrains the eight price estimators.
 
 [Installation](#installation) · [Try a build](#try-a-build) · [Datasets and models](#datasets-and-models) · [Updates](#updating-prices-and-models) · [Troubleshooting](#troubleshooting)
 
